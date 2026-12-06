@@ -271,15 +271,16 @@ function zoneCard(z) {
 function bannerHtml(v) {
   let cls, title, right;
   if (v.h === 0) { cls = v.proh ? 'red' : 'orange'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
-  else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = v.h < 120 ? `<small>máximo</small><b>${v.h} m</b>` : '<small>obstáculo num raio de</small><b>75 m</b>'; }
+  else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = v.h < 120 ? `<small>máximo</small><b>${v.h} m</b>` : `${ICONS.building}<small>altura do obstáculo</small>`; }
   else if (v.h < 120) { cls = 'amber'; title = `Livre até ${v.h} m`; right = `<b>${v.h} m</b>`; }
   else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   const sub = v.lines.length
     ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
     : v.check && v.calm ? `<div class="strip__sub">${esc(v.kinds.join(' · '))}</div>` : v.check ? `<div class="strip__sub strip__warn">${ICONS.CONDITIONAL}<span>${esc(v.kinds.join(' · '))}</span></div>` : `<div class="strip__sub">Sem zonas neste ponto</div>`;
+  const radius = v.obstacle ? '<div class="strip__sub">Conta o obstáculo mais alto num raio de 75 m</div>' : '';
   const who = v.h === 0 && !v.proh ? [...new Set(v.lines.map((l) => shortAuth(l.z)).filter(Boolean))].join(' / ') : '';
   const pill = who ? `<div class="strip__warn">${ICONS.CONDITIONAL}<span>${esc(who)}</span></div>` : '';
-  return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}${pill}</div><div class="strip__alt">${right}</div></div>`;
+  return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}${radius}${pill}</div><div class="strip__alt">${right}</div></div>`;
 }
 function cardsHtml(inside, v) {
   // todas as zonas, cada uma recolhida; as que decidem o resultado vêm primeiro
