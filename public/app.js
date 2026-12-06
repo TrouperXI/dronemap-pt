@@ -270,10 +270,9 @@ function bannerHtml(v) {
   return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}</div><div class="strip__alt">${right}</div></div>`;
 }
 function cardsHtml(inside, v) {
-  const main = inside.filter((z) => v.ids.has(z.id));
-  if (!main.length) return inside.map(zoneCard).join('');
-  const rest = inside.filter((z) => !v.ids.has(z.id));
-  return main.map(zoneCard).join('') + (rest.length ? `<details class="others"><summary>Outras ${rest.length} zona${rest.length > 1 ? 's' : ''} neste ponto</summary>${rest.map(zoneCard).join('')}</details>` : '');
+  // todas as zonas, cada uma recolhida; as que decidem o resultado vêm primeiro
+  const first = inside.filter((z) => v.ids.has(z.id)), rest = inside.filter((z) => !v.ids.has(z.id));
+  return [...first, ...rest].map(zoneCard).join('');
 }
 function renderResult(lng, lat) {
   const { inside, near } = analyse(lng, lat);
