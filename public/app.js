@@ -167,7 +167,7 @@ function verdictFor(inside) {
     sub = 'Acima disto precisas de autorização. Vê a regra no cartão abaixo.';
   } else {
     cls = 'NONE'; label = 'Altura máxima';
-    sub = inside.length ? 'Nenhuma zona limita a altura.' : 'Sem zona ANAC aqui.';
+    sub = '';
   }
   return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
 }
@@ -233,7 +233,7 @@ function renderResult(lng, lat) {
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : `<p>${esc(v.sub)}</p>`}</div></div>
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : v.sub ? `<p>${esc(v.sub)}</p>` : ''}</div></div>
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
 `;
