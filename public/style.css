@@ -146,3 +146,13 @@ input[type=date] { padding: 7px 10px; border: 1px solid var(--line); border-radi
 .raw summary { display: flex; gap: 6px; align-items: center; }
 .raw summary .ico { width: 16px; height: 16px; }
 .raw .official { margin: 6px 0 0; }
+
+.hbanner { align-items: center; padding: 16px; }
+.hbanner > .ico { width: 44px; height: 44px; }
+.hbanner__big { font-size: 2.6rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.hbanner h2 { margin: 4px 0 2px; font-size: 1rem; }
+.hbanner__note { display: flex; gap: 6px; align-items: center; margin-top: 8px !important; padding: 6px 8px; background: #0003; border-radius: 6px; font-weight: 600; }
+.hbanner__note .ico { width: 16px; height: 16px; }
+.verdict--NONE { background: #1f8a4c; }
+.verdict--CONDITIONAL { background: #d9a400; color: #2b2200; }
+.verdict--CONDITIONAL .hbanner__note { background: #0002; }

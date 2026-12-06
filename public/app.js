@@ -144,11 +144,32 @@ function analyse(lng, lat) {
 
 /* ---------- render do resultado ---------- */
 function verdictFor(inside) {
-  if (!inside.length) return { cls: 'NONE', title: 'Sem zona ANAC neste ponto', text: 'O mapa não indica restrições geográficas aqui. As regras gerais (120 m, à vista, registo…) continuam a aplicar-se, assim como restrições nacionais que o mapa não cobre.' };
-  const top = inside[0].type;
-  const titles = { PROHIBITED: 'Voo proibido neste ponto', REQ_AUTHORIZATION: 'Requer autorização', CONDITIONAL: 'Permitido com condições', NO_RESTRICTION: 'Sem restrição da ANAC (zona informativa)' };
-  const extra = inside.length > 1 ? ` Há ${inside.length} zonas sobrepostas — aplica-se o mais restritivo.` : '';
-  return { cls: top, title: titles[top], text: TYPE_SUMMARY[top] + extra };
+  // Altura máxima a que podes voar SEM pedir autorização neste ponto.
+  const GENERAL = 120;
+  let h = GENERAL, why = [];
+  for (const z of inside) {
+    let lim = GENERAL;
+    if (z.type === 'PROHIBITED') lim = 0;
+    else if (freeHeight(z) != null) lim = freeHeight(z);
+    else if (z.type === 'REQ_AUTHORIZATION') lim = 0;
+    if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
+  }
+  const notes = inside.filter((z) => z.type === 'CONDITIONAL' || (z.type === 'NO_RESTRICTION' && z.reasons.includes('Natureza'))).length
+    ? 'Esta zona tem condições: lê o cartão abaixo.' : '';
+  let cls, label, sub;
+  if (h === 0) {
+    const proh = why.some((z) => z.type === 'PROHIBITED');
+    cls = proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION';
+    label = proh ? 'Voo proibido' : 'Só com autorização';
+    sub = proh ? 'Não podes voar aqui sem autorização expressa da ANAC.' : 'Pede autorização à entidade indicada antes de voar.';
+  } else if (h < GENERAL) {
+    cls = 'CONDITIONAL'; label = 'Altura máxima sem autorização';
+    sub = 'Acima disto precisas de autorização. Vê a regra no cartão abaixo.';
+  } else {
+    cls = 'NONE'; label = 'Altura máxima';
+    sub = inside.length ? 'Nenhuma zona limita a altura. Limite geral da categoria aberta.' : 'Sem zona ANAC aqui. Limite geral da categoria aberta (à vista, registo…).';
+  }
+  return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -178,7 +199,7 @@ function zoneCard(z) {
   const ex = explain(z);
   const fact = (ic, label, val) => `<div class="fact">${ICONS[ic]}<div><small>${label}</small><b>${val}</b></div></div>`;
   const facts = [];
-  if (L) facts.push(fact('alt', 'Altitude', esc(`${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`)));
+  if (L) facts.push(fact('alt', 'A zona abrange', esc(`${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`)));
   const per = z.periods[0];
   if (z.temporary && per) facts.push(fact('cal', 'Validade', esc(`${fmtDate(per[0])} → ${fmtDate(per[1])}`)));
   const contacts = [];
@@ -213,7 +234,7 @@ function renderResult(lng, lat) {
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls}">${ICONS[v.cls]}<div><h2>${esc(v.title)}</h2><p>${esc(v.text)}</p></div></div>
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2><p>${esc(v.sub)}</p>${v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : ''}</div></div>
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
     ${nationalNote() ? `<p class="hint"><strong>Condições nacionais (todo o país):</strong> ${esc(nationalNote())}</p>` : ''}`;
