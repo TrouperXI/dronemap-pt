@@ -247,7 +247,7 @@ function zoneCard(z) {
     <summary class="zone__head"><span class="zone__icon">${ICONS[cls]}</span>
       <div><h3>${esc(z.name)}</h3>
       <div class="badges"><span class="badge badge--${cls}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
-      ${z.type === 'REQ_AUTHORIZATION' && cls !== 'OBSTACLE' ? `<div class="warnpill">${ICONS.CONDITIONAL}<span>Necessita de autorização${shortAuth(z) ? ' · ' + esc(shortAuth(z)) : ''}</span></div>` : ''}
+      ${z.type === 'REQ_AUTHORIZATION' && cls !== 'OBSTACLE' ? `<div class="warnpill">${ICONS.CONDITIONAL}<span>${esc(shortAuth(z) || 'Necessita de autorização')}</span></div>` : ''}
       ${cardNotice(z) ? `<div class="warnpill">${ICONS.CONDITIONAL}<span>${esc(cardNotice(z))}</span></div>` : ''}</div>
       <span class="zone__chev">${I('<path d="M6 9l6 6 6-6"/>')}</span>
     </summary>
@@ -287,7 +287,7 @@ function renderResult(lng, lat) {
   const { inside, near } = analyse(lng, lat);
   const v = verdictFor(inside); // o resultado do ponto não depende do botão de altura (esse só filtra o mapa)
   const nearHtml = near.length
-    ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
+    ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[zoneClass(z)].color}"></span>${esc(z.name)} — ${TYPES[zoneClass(z)].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
   $('#result').innerHTML = `${bannerHtml(v)}
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
@@ -385,7 +385,7 @@ function buildAltBar() {
   const live = zones.filter((z) => !isNational(z));
   const cnt = (k) => altSel ? live.filter((z) => altClass(z) === k).length : 0, g = cnt('FREE'), o = cnt('OBST'), r = cnt('BLOCK');
   $('#althint').textContent = altSel
-    ? `A ${altSel} m — Verde: livre (${g}) · Laranja: só junto a obstáculos (${o}) · Vermelho: precisa de autorização (${r}) · Sem cor: livre.`
+    ? `A ${altSel} m — Verde: livre (${g}) · Riscas douradas: só junto a obstáculos (${o}) · Vermelho: precisa de autorização (${r}) · Sem cor: livre.`
     : 'Escolhe uma altura para ver no mapa onde podes (verde) ou não (vermelho) voar sem autorização.';
 }
 $('#altchips').addEventListener('click', (ev) => {
