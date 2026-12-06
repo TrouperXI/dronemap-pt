@@ -373,6 +373,7 @@ function updateLegendCounts() {
 document.querySelectorAll('[data-base]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-base]').forEach((x) => x.classList.toggle('on', x === b));
   for (const id of ['osm', 'sat']) map.setLayoutProperty(id, 'visibility', b.dataset.base === id ? 'visible' : 'none');
+  for (const id of ['sat-roads', 'sat-places']) map.setLayoutProperty(id, 'visibility', b.dataset.base === 'sat' ? 'visible' : 'none');
 }));
 document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('click', () => {
   const [w, s, e, n] = b.dataset.bounds.split(',').map(Number);
@@ -448,6 +449,11 @@ map.on('load', async () => {
   map.addImage('stripes', { width: sz, height: sz, data: px });
   map.addLayer({ id: 'zones-stripes', type: 'fill', source: 'zones', paint: { 'fill-pattern': 'stripes' } });
   map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': colorExpr, 'line-width': 1.4 } });
+  // Satélite com estradas e nomes de locais por cima das zonas (Esri Reference)
+  for (const [id, svc] of [['sat-roads', 'World_Transportation'], ['sat-places', 'World_Boundaries_and_Places']]) {
+    map.addSource(id, { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/Reference/${svc}/MapServer/tile/{z}/{y}/{x}`] });
+    map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' } });
+  }
   mapReady = true;
   applyFilter();
   const loading = $('#loading');
