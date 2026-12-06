@@ -14,7 +14,7 @@ const TYPES = {
   PROHIBITED:        { label: 'Proibido',            rank: 4, color: '#d62839' },
   REQ_AUTHORIZATION: { label: 'Requer autorização',  rank: 3, color: '#f77f00' },
   CONDITIONAL:       { label: 'Condicionado',        rank: 2, color: '#e9c46a' },
-  NO_RESTRICTION:    { label: 'Informativa',         rank: 1, color: '#8d99ae' },
+  NO_RESTRICTION:    { label: 'Sem restrição',         rank: 1, color: '#8d99ae' },
 };
 const REASONS = { NATURE: 'Natureza', AIR_TRAFFIC: 'Tráfego aéreo', EMERGENCY: 'Emergência', SENSITIVE: 'Segurança', OTHER: 'Outro' };
 
@@ -114,7 +114,7 @@ const TYPE_SUMMARY = {
   PROHIBITED: 'Voo proibido.',
   REQ_AUTHORIZATION: 'Voar aqui requer autorização prévia da entidade indicada.',
   CONDITIONAL: 'Permitido apenas cumprindo as condições indicadas.',
-  NO_RESTRICTION: 'Zona informativa (sem restrição ANAC específica) — consulta a entidade indicada.',
+  NO_RESTRICTION: 'A ANAC classifica esta zona como "sem restrição" (NO_RESTRICTION): não acrescenta nenhuma proibição ou autorização. É só informação. As regras gerais continuam a aplicar-se (máx. 120 m, à vista, registo…).',
 };
 
 // Altura máxima (m) permitida sem autorização, quando a mensagem oficial a indica.
@@ -146,7 +146,7 @@ function analyse(lng, lat) {
 function verdictFor(inside) {
   if (!inside.length) return { cls: 'NONE', title: 'Sem zona ANAC neste ponto', text: 'O mapa não indica restrições geográficas aqui. As regras gerais (120 m, à vista, registo…) continuam a aplicar-se, assim como restrições nacionais que o mapa não cobre.' };
   const top = inside[0].type;
-  const titles = { PROHIBITED: 'Voo proibido neste ponto', REQ_AUTHORIZATION: 'Requer autorização', CONDITIONAL: 'Permitido com condições', NO_RESTRICTION: 'Zona informativa' };
+  const titles = { PROHIBITED: 'Voo proibido neste ponto', REQ_AUTHORIZATION: 'Requer autorização', CONDITIONAL: 'Permitido com condições', NO_RESTRICTION: 'Sem restrição da ANAC (zona informativa)' };
   const extra = inside.length > 1 ? ` Há ${inside.length} zonas sobrepostas — aplica-se o mais restritivo.` : '';
   return { cls: top, title: titles[top], text: TYPE_SUMMARY[top] + extra };
 }
@@ -164,7 +164,8 @@ function zoneCard(z) {
     if (a.phone) rows.push(['Telefone', `<a href="tel:+${esc(String(a.phone).replace(/\D/g, ''))}">+${esc(String(a.phone).replace(/\D/g, ''))}</a>`]);
     if (a.siteURL) rows.push(['Site', `<a href="${esc(a.siteURL)}" target="_blank" rel="noopener">${esc(a.siteURL.replace(/^https?:\/\/(www\.)?/, ''))}</a>`]);
   }
-  const rowsHtml = rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Altitude' || k === 'Validade' ? esc(v) : v}</dd>`).join('');
+  rows.push(['Classificação ANAC', esc(`Restrição: ${z.type}` + (z.reasons.length ? ` · Razão: ${z.reasons.join(', ')}` : ''))]);
+  const rowsHtml = rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Altitude' || k === 'Validade' || k === 'Classificação ANAC' ? esc(v) : v}</dd>`).join('');
   return `<article class="zone zone--${z.type}">
     <h3>${esc(z.name)}</h3>
     <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
