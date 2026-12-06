@@ -275,7 +275,7 @@ function bannerHtml(v) {
     ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
     : v.check ? `<div class="strip__sub strip__warn">${ICONS.CONDITIONAL}<span>${esc(v.kinds.join(' · '))}</span></div>` : `<div class="strip__sub">Sem zonas neste ponto</div>`;
   const who = v.h === 0 && !v.proh ? [...new Set(v.lines.map((l) => shortAuth(l.z)).filter(Boolean))].join(' / ') : '';
-  const pill = who ? `<div class="strip__warn">${ICONS.CONDITIONAL}<span>Pedir a ${esc(who)}</span></div>` : '';
+  const pill = who ? `<div class="strip__warn">${ICONS.CONDITIONAL}<span>${esc(who)}</span></div>` : '';
   return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}${pill}</div><div class="strip__alt">${right}</div></div>`;
 }
 function cardsHtml(inside, v) {
