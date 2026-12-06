@@ -194,3 +194,11 @@ section.altbar { display: block; }
 
 .others { margin-top: 10px; }
 .others > summary { cursor: pointer; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: .86rem; font-weight: 600; color: var(--muted); }
+
+details.zone > summary { list-style: none; cursor: pointer; }
+details.zone > summary::-webkit-details-marker { display: none; }
+.zone__head > div { flex: 1; min-width: 0; }
+.zone__chev { flex: none; align-self: center; color: var(--zc); transition: transform .15s; }
+details.zone[open] > .zone__head .zone__chev { transform: rotate(180deg); }
+.zone__end { height: 4px; margin: 0; }
+details.zone[open] > .zone__head + * { margin-top: 10px; }

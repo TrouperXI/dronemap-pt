@@ -233,11 +233,12 @@ function zoneCard(z) {
     if (a.siteURL) contacts.push(`<a class="chip" href="${esc(a.siteURL)}" target="_blank" rel="noopener">${ICONS.web}${esc(a.siteURL.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>`);
   }
   const authName = a ? [pt(a.name), pt(a.service)].filter(Boolean).join(' — ') : '';
-  return `<article class="zone zone--${z.type}">
-    <header class="zone__head"><span class="zone__icon">${ICONS[z.type]}</span>
+  return `<details class="zone zone--${z.type}">
+    <summary class="zone__head"><span class="zone__icon">${ICONS[z.type]}</span>
       <div><h3>${esc(z.name)}</h3>
       <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div></div>
-    </header>
+      <span class="zone__chev">${I('<path d="M6 9l6 6 6-6"/>')}</span>
+    </summary>
     ${obstacleOnly(z) && freeHeight(z) == null ? `<p class="height">${ICONS.height}<span><strong>Obstáculo</strong> altura máxima sem autorização<small>até à altura do obstáculo mais alto num raio de 75 m · acima disso: autorização</small></span></p>` : ''}
     ${freeHeight(z) ? `<p class="height">${ICONS.height}<span><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></span></p>` : ''}
     ${ex ? `<p class="explain">${ICONS.book}<span>${esc(ex)}</span></p>` : ''}
@@ -250,7 +251,8 @@ function zoneCard(z) {
       <p class="official"><b>Classificação:</b> Restrição ${esc(z.type)}${z.reasons.length ? ` · Razão ${esc(z.reasons.join(', '))}` : ''}</p>
       ${z.notam ? `<pre>${esc(z.notam)}</pre>` : ''}
     </details>
-  </article>`;
+    <div class="zone__end"></div>
+  </details>`;
 }
 function bannerHtml(v) {
   let cls, title, right;
