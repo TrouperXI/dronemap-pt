@@ -305,10 +305,12 @@ const map = new maplibregl.Map({
     version: 8,
     sources: {
       osm: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap' },
+      topo: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'], attribution: 'Terreno © Esri' },
       sat: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagem © Esri' },
     },
     layers: [
       { id: 'osm', type: 'raster', source: 'osm' },
+      { id: 'topo', type: 'raster', source: 'topo', layout: { visibility: 'none' } },
       { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } },
     ],
   },
@@ -371,8 +373,7 @@ function updateLegendCounts() {
 }
 document.querySelectorAll('[data-base]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-base]').forEach((x) => x.classList.toggle('on', x === b));
-  map.setLayoutProperty('osm', 'visibility', b.dataset.base === 'osm' ? 'visible' : 'none');
-  map.setLayoutProperty('sat', 'visibility', b.dataset.base === 'sat' ? 'visible' : 'none');
+  for (const id of ['osm', 'topo', 'sat']) map.setLayoutProperty(id, 'visibility', b.dataset.base === id ? 'visible' : 'none');
 }));
 document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('click', () => {
   const [w, s, e, n] = b.dataset.bounds.split(',').map(Number);
