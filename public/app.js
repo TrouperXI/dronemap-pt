@@ -80,7 +80,15 @@ function activeOn(z, dayStr) {
 }
 // Zona "Condições nacionais" (PT00003): cobre o país todo, é um aviso geral e não uma zona local.
 const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
-const activeZones = () => zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value));
+// Altura de voo escolhida (m). Zonas com "até X m SFC" passam a exigir autorização acima de X.
+const flightH = () => Number($('#alt').value) || 120;
+const activeZones = () => {
+  const H = flightH();
+  return zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value)).map((z) => {
+    const f = freeHeight(z);
+    return f != null && H > f && z.type === 'CONDITIONAL' ? { ...z, type: 'REQ_AUTHORIZATION' } : z;
+  });
+};
 const nationalNote = () => (zones.find(isNational) || {}).message || '';
 
 /* ---------- explicação em linguagem simples ---------- */
@@ -143,7 +151,7 @@ function analyse(lng, lat) {
 }
 
 /* ---------- render do resultado ---------- */
-function verdictFor(inside) {
+function verdictFor(inside, H = 120) {
   // Altura máxima a que podes voar SEM pedir autorização neste ponto.
   const GENERAL = 120;
   let h = GENERAL, why = [];
@@ -168,6 +176,11 @@ function verdictFor(inside) {
   } else {
     cls = 'NONE'; label = 'Altura máxima';
     sub = 'Sem condições especiais';
+  }
+  if (H < GENERAL) {
+    if (h >= H) { cls = 'NONE'; label = 'Altura de voo'; sub = 'Permitido sem autorização'; return { cls, big: `${H} m`, label, sub, notes: '' }; }
+    const proh = why.some((z) => z.type === 'PROHIBITED');
+    return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido' : h > 0 ? `Sem autorização só até ${h} m` : 'Só com autorização', notes: '' };
   }
   return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
 }
@@ -229,7 +242,7 @@ function zoneCard(z) {
 }
 function renderResult(lng, lat) {
   const { inside, near } = analyse(lng, lat);
-  const v = verdictFor(inside);
+  const v = verdictFor(inside, flightH());
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
@@ -314,6 +327,7 @@ document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('cl
   map.fitBounds([[w, s], [e, n]], { padding: 20 });
 }));
 $('#day').value = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD na hora local
+$('#alt').addEventListener('input', () => { $('#altv').textContent = `${$('#alt').value} m`; refreshZones(); });
 $('#day').addEventListener('change', () => { if ($('#day').value) refreshZones(); });
 
 /* ---------- pesquisa e localização ---------- */

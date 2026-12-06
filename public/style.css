@@ -156,3 +156,7 @@ input[type=date] { padding: 7px 10px; border: 1px solid var(--line); border-radi
 .verdict--NONE { background: #1f8a4c; }
 .verdict--CONDITIONAL { background: #d9a400; color: #2b2200; }
 .verdict--CONDITIONAL .hbanner__note { background: #0002; }
+
+.altbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: .84rem; font-weight: 600; }
+.altbar input { flex: 1; min-width: 0; accent-color: var(--brand); height: 28px; }
+.altbar b { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
