@@ -215,3 +215,5 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 
 .strip__warn { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 600; }
 .strip__warn .ico { width: 16px; height: 16px; flex: none; }
+.strip .strip__warn { display: inline-flex; background: #fff; color: #c4182b; padding: 4px 10px 4px 8px; border-radius: 8px; margin-top: 6px; opacity: 1; }
+.strip .strip__warn .ico { color: #d62839; }
