@@ -160,3 +160,11 @@ input[type=date] { padding: 7px 10px; border: 1px solid var(--line); border-radi
 .altbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: .84rem; font-weight: 600; }
 .altbar input { flex: 1; min-width: 0; accent-color: var(--brand); height: 28px; }
 .altbar b { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
+
+.altbar { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.altbar > span { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.altbar .seg { display: flex; margin-top: 6px; }
+.altbar .seg button { flex: 1; padding: 9px 4px; }
+.altbar .seg button.on { background: #1f9d55; }
+.altbar .hint { margin: 6px 0 0; }
+section.altbar { display: block; }

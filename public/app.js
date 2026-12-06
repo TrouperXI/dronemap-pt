@@ -81,7 +81,8 @@ function activeOn(z, dayStr) {
 // Zona "Condições nacionais" (PT00003): cobre o país todo, é um aviso geral e não uma zona local.
 const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
 // Altura de voo escolhida (m). Zonas com "até X m SFC" passam a exigir autorização acima de X.
-const flightH = () => Number($('#alt').value) || 120;
+let altSel = null; // altura escolhida nos botões (null = todas as zonas)
+const flightH = () => altSel || 120;
 const activeZones = () => {
   const H = flightH();
   return zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value)).map((z) => {
@@ -271,11 +272,15 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
 let marker = null, mapReady = false;
-const colorExpr = ['match', ['get', 'type'], ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
+const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
 
 function zonesGeoJSON() {
   const feats = [];
-  for (const z of activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank))
+  // Com uma altura escolhida: só as zonas onde se pode voar até essa altura sem autorização, a verde.
+  const list = altSel
+    ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && freeHeight(z) >= altSel).map((z) => ({ ...z, type: 'FREE' }))
+    : activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank);
+  for (const z of list)
     for (const poly of z.polys) feats.push({ type: 'Feature', properties: { type: z.type }, geometry: { type: 'Polygon', coordinates: poly } });
   return { type: 'FeatureCollection', features: feats };
 }
@@ -287,6 +292,7 @@ function refreshZones() {
 }
 function applyFilter() {
   const on = [...document.querySelectorAll('#legend input:checked')].map((i) => i.value);
+  if (altSel) on.push('FREE');
   for (const id of ['zones-fill', 'zones-line']) map.setFilter(id, ['in', ['get', 'type'], ['literal', on]]);
 }
 function setPoint(lng, lat, { fly = false } = {}) {
@@ -327,7 +333,19 @@ document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('cl
   map.fitBounds([[w, s], [e, n]], { padding: 20 });
 }));
 $('#day').value = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD na hora local
-$('#alt').addEventListener('input', () => { $('#altv').textContent = `${$('#alt').value} m`; refreshZones(); });
+function buildAltBar() {
+  const hs = [...new Set(zones.map(freeHeight).filter((h) => h != null))].sort((a, b) => a - b);
+  $('#altchips').innerHTML = [null, ...hs].map((h) => `<button type="button" data-alt="${h ?? ''}" class="${h === altSel ? 'on' : ''}">${h ? h + ' m' : 'Todas'}</button>`).join('');
+  const n = altSel ? zones.filter((z) => !isNational(z) && freeHeight(z) >= altSel).length : 0;
+  $('#althint').textContent = altSel
+    ? `A verde: ${n} zonas onde podes voar até ${altSel} m sem autorização. Acima disso, pede autorização.`
+    : 'Escolhe uma altura para ver a verde onde podes voar sem autorização.';
+}
+$('#altchips').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  altSel = b.dataset.alt ? Number(b.dataset.alt) : null;
+  buildAltBar(); applyFilter(); refreshZones();
+});
 $('#day').addEventListener('change', () => { if ($('#day').value) refreshZones(); });
 
 /* ---------- pesquisa e localização ---------- */
@@ -391,6 +409,7 @@ map.on('load', async () => {
         : `Atenção: estes dados têm ${Math.floor(ageDays)} dias. As zonas temporárias (NOTAM) mudam com frequência — confirma sempre em dnt.anac.pt antes de voar.`;
     }
     loading.hidden = true;
+    buildAltBar();
     refreshZones();
     // restaura vista/ponto a partir do link
     const h = new URLSearchParams(initialHash);
