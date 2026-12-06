@@ -212,3 +212,6 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 .steps small { color: var(--muted); font-size: .76rem; }
 .steps .ico { width: 26px; height: 26px; color: var(--muted); }
 .steps li:last-child .ico { color: #1f8a4c; }
+
+.strip__warn { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 600; }
+.strip__warn .ico { width: 16px; height: 16px; flex: none; }

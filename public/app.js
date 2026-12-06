@@ -158,6 +158,14 @@ function analyse(lng, lat) {
 }
 
 /* ---------- render do resultado ---------- */
+// Aviso curto para zonas que não limitam a altura mas têm algo a ler.
+function notice(z) {
+  const m = norm(z.message);
+  if (/protecao especial para aves/.test(m)) return 'Proibido perturbar as aves';
+  if (/areas publicadas/.test(m)) return 'Restrições por sub-área: lê o cartão';
+  if (/pagina web/.test(m)) return 'Regras locais: lê o cartão';
+  return z.type === 'CONDITIONAL' ? 'Tem condições: lê o cartão' : 'Lê o cartão';
+}
 function verdictFor(inside) {
   // Altura máxima a que podes voar SEM pedir autorização neste ponto (120 m = limite geral).
   const GENERAL = 120;
@@ -174,7 +182,7 @@ function verdictFor(inside) {
   const obstacle = minLim === 1;
   // zonas "sem restrição" ou condicionadas sem número: livre até 120 m, mas há algo a ler no cartão
   const notes = inside.filter((z) => limOf(z) >= GENERAL);
-  const kinds = [...new Set(notes.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
+  const kinds = [...new Set(notes.map(notice))];
   return {
     lines: decisive.slice(0, 2), more: Math.max(0, decisive.length - 2), ids: new Set(decisive.map((l) => l.z.id)),
     h, obstacle, proh: minLim === 0 && decisive.some((l) => l.z.type === 'PROHIBITED'),
@@ -248,11 +256,10 @@ function bannerHtml(v) {
   if (v.h === 0) { cls = 'red'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
   else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = v.h < 120 ? `<small>máximo</small><b>${v.h} m</b>` : '<small>obstáculo num raio de</small><b>75 m</b>'; }
   else if (v.h < 120) { cls = 'amber'; title = `Livre até ${v.h} m`; right = `<b>${v.h} m</b>`; }
-  else if (v.check) { cls = 'amber'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   const sub = v.lines.length
     ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
-    : `<div class="strip__sub">${esc(v.check ? v.kinds.join(' + ') + ' · lê o cartão' : 'Sem zonas neste ponto')}</div>`;
+    : v.check ? `<div class="strip__sub strip__warn">${ICONS.CONDITIONAL}<span>${esc(v.kinds.join(' · '))}</span></div>` : `<div class="strip__sub">Sem zonas neste ponto</div>`;
   return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}</div><div class="strip__alt">${right}</div></div>`;
 }
 function cardsHtml(inside, v) {
