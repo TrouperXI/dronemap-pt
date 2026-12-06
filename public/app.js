@@ -242,7 +242,7 @@ function zoneCard(z) {
 }
 function renderResult(lng, lat) {
   const { inside, near } = analyse(lng, lat);
-  const v = verdictFor(inside, flightH());
+  const v = verdictFor(inside); // o resultado do ponto não depende do botão de altura (esse só filtra o mapa)
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
