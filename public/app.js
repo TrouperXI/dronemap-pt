@@ -13,6 +13,7 @@ const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000
 const TYPES = {
   PROHIBITED:        { label: 'Proibido',            rank: 4, color: '#d62839' },
   REQ_AUTHORIZATION: { label: 'Requer autorização',  rank: 3, color: '#f77f00' },
+  OBSTACLE:          { label: 'Só até ao obstáculo', rank: 2.5, color: '#d99a00' },
   CONDITIONAL:       { label: 'Condicionado',        rank: 2, color: '#e9c46a' },
   NO_RESTRICTION:    { label: 'Sem restrição',         rank: 1, color: '#8d99ae' },
 };
@@ -132,6 +133,8 @@ function explain(z) {
 
 // Zonas "até à altura do obstáculo (raio 75 m)": sem número fixo; só podes voar até à altura de um obstáculo próximo.
 const obstacleOnly = (z) => /ate a altura obstaculo raio/.test(norm(z.message));
+// Classe visual da zona (mapa, cartão, legenda): as de "só obstáculo" têm cor própria, diferente de "autorização necessária".
+const zoneClass = (z) => z.type !== 'PROHIBITED' && obstacleOnly(z) && freeHeight(z) == null ? 'OBSTACLE' : z.type;
 // Altura máxima (m) permitida sem autorização, quando a mensagem oficial a indica.
 function freeHeight(z) {
   const r = norm(z.message).match(/ate (\d+) ?m ?sfc/);
@@ -201,6 +204,7 @@ const ICONS = {
   REQ_AUTHORIZATION: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
   CONDITIONAL: I('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>'),
   NO_RESTRICTION: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>'),
+  OBSTACLE: I('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>'),
   NONE: I('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),
   alt: I('<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>'),
   cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -222,8 +226,10 @@ function steps(z) {
     : [['focus', 'Olha à tua volta: 75 m', 'em todas as direções'], ['building', 'Vê o obstáculo mais alto', 'árvore, prédio, torre…'], ['up', 'Essa é a tua altura máxima', 'acima dela: autorização']];
   return `<ol class="steps">${rows.map(([ic, t, sub], i) => `<li><span class="steps__n">${i + 1}</span><div><b>${esc(t)}</b><small>${esc(sub)}</small></div>${ICONS[ic]}</li>`).join('')}</ol>`;
 }
+const shortAuth = (z) => (z.authority && pt(z.authority.name) ? pt(z.authority.name).split(' - ')[0].trim() : '');
 function zoneCard(z) {
-  const t = TYPES[z.type], a = z.authority, L = z.layer;
+  const cls = zoneClass(z);
+  const t = TYPES[cls], a = z.authority, L = z.layer;
   const ex = explain(z);
   const fact = (ic, label, val) => `<div class="fact">${ICONS[ic]}<div><small>${label}</small><b>${val}</b></div></div>`;
   const facts = [];
@@ -237,10 +243,11 @@ function zoneCard(z) {
     if (a.siteURL) contacts.push(`<a class="chip" href="${esc(a.siteURL)}" target="_blank" rel="noopener">${ICONS.web}${esc(a.siteURL.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>`);
   }
   const authName = a ? [pt(a.name), pt(a.service)].filter(Boolean).join(' — ') : '';
-  return `<details class="zone zone--${z.type}">
-    <summary class="zone__head"><span class="zone__icon">${ICONS[z.type]}</span>
+  return `<details class="zone zone--${cls}">
+    <summary class="zone__head"><span class="zone__icon">${ICONS[cls]}</span>
       <div><h3>${esc(z.name)}</h3>
-      <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
+      <div class="badges"><span class="badge badge--${cls}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
+      ${z.type === 'REQ_AUTHORIZATION' && cls !== 'OBSTACLE' ? `<div class="warnpill">${ICONS.CONDITIONAL}<span>Necessita de autorização${shortAuth(z) ? ' · ' + esc(shortAuth(z)) : ''}</span></div>` : ''}
       ${cardNotice(z) ? `<div class="warnpill">${ICONS.CONDITIONAL}<span>${esc(cardNotice(z))}</span></div>` : ''}</div>
       <span class="zone__chev">${I('<path d="M6 9l6 6 6-6"/>')}</span>
     </summary>
@@ -260,14 +267,16 @@ function zoneCard(z) {
 }
 function bannerHtml(v) {
   let cls, title, right;
-  if (v.h === 0) { cls = 'red'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
+  if (v.h === 0) { cls = v.proh ? 'red' : 'orange'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
   else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = v.h < 120 ? `<small>máximo</small><b>${v.h} m</b>` : '<small>obstáculo num raio de</small><b>75 m</b>'; }
   else if (v.h < 120) { cls = 'amber'; title = `Livre até ${v.h} m`; right = `<b>${v.h} m</b>`; }
   else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   const sub = v.lines.length
     ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
     : v.check ? `<div class="strip__sub strip__warn">${ICONS.CONDITIONAL}<span>${esc(v.kinds.join(' · '))}</span></div>` : `<div class="strip__sub">Sem zonas neste ponto</div>`;
-  return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}</div><div class="strip__alt">${right}</div></div>`;
+  const who = v.h === 0 && !v.proh ? [...new Set(v.lines.map((l) => shortAuth(l.z)).filter(Boolean))].join(' / ') : '';
+  const pill = who ? `<div class="strip__warn">${ICONS.CONDITIONAL}<span>Pedir a ${esc(who)}</span></div>` : '';
+  return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}${pill}</div><div class="strip__alt">${right}</div></div>`;
 }
 function cardsHtml(inside, v) {
   // todas as zonas, cada uma recolhida; as que decidem o resultado vêm primeiro
@@ -305,7 +314,7 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
 let marker = null, mapReady = false;
-const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', 'BLOCK', '#d62839', 'OBST', '#f4a300', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
+const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', 'BLOCK', '#d62839', 'OBST', '#d99a00', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
 
 function zonesGeoJSON() {
   const feats = [];
@@ -313,7 +322,7 @@ function zonesGeoJSON() {
   const list = altSel
     ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && altClass(z))
         .map((z) => ({ ...z, type: altClass(z) })).sort((x, y) => ['FREE', 'OBST', 'BLOCK'].indexOf(x.type) - ['FREE', 'OBST', 'BLOCK'].indexOf(y.type))
-    : activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank);
+    : activeZones().map((z) => ({ ...z, type: zoneClass(z) })).sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank);
   for (const z of list)
     for (const poly of z.polys) feats.push({ type: 'Feature', properties: { type: z.type }, geometry: { type: 'Polygon', coordinates: poly } });
   return { type: 'FeatureCollection', features: feats };
@@ -328,6 +337,7 @@ function applyFilter() {
   const on = [...document.querySelectorAll('#legend input:checked')].map((i) => i.value);
   if (altSel) on.push('FREE', 'OBST', 'BLOCK');
   for (const id of ['zones-fill', 'zones-line']) map.setFilter(id, ['in', ['get', 'type'], ['literal', on]]);
+  map.setFilter('zones-stripes', ['all', ['in', ['get', 'type'], ['literal', on]], ['in', ['get', 'type'], ['literal', ['OBSTACLE', 'OBST']]]]);
 }
 function setPoint(lng, lat, { fly = false } = {}) {
   if (!marker) marker = new maplibregl.Marker({ color: '#0f4c81' });
@@ -354,7 +364,7 @@ function buildLegend() {
 }
 function updateLegendCounts() {
   const c = {};
-  for (const z of activeZones()) c[z.type] = (c[z.type] || 0) + 1;
+  for (const z of activeZones()) c[zoneClass(z)] = (c[zoneClass(z)] || 0) + 1;
   document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = c[el.dataset.count] || 0; });
 }
 document.querySelectorAll('[data-base]').forEach((b) => b.addEventListener('click', () => {
@@ -431,8 +441,13 @@ buildLegend();
 map.on('load', async () => {
   map.addSource('zones', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': colorExpr, 'fill-opacity': 0.28 } });
+  const sz = 16, px = new Uint8Array(sz * sz * 4);
+  for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) if (((x + y) % sz) < 4) { const i = (y * sz + x) * 4; px[i] = 150; px[i + 1] = 100; px[i + 2] = 0; px[i + 3] = 150; }
+  map.addImage('stripes', { width: sz, height: sz, data: px });
+  map.addLayer({ id: 'zones-stripes', type: 'fill', source: 'zones', paint: { 'fill-pattern': 'stripes' } });
   map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': colorExpr, 'line-width': 1.4 } });
   mapReady = true;
+  applyFilter();
   const loading = $('#loading');
   try {
     const { data, when, src } = await loadData();

@@ -220,3 +220,9 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 
 .warnpill { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px 4px 8px; background: #fff; color: #c4182b; border: 1px solid #f3b9c0; border-radius: 8px; font-size: .8rem; font-weight: 700; line-height: 1.25; }
 .warnpill .ico { width: 16px; height: 16px; flex: none; color: #d62839; }
+
+.strip--orange { background: #d86a00; }
+.zone--OBSTACLE { --zc: #d99a00; --zbg: #fbf0cf; }
+.badge--OBSTACLE { background: #fbf0cf; color: #6b4a00; }
+.zone--OBSTACLE .zone__head { background-image: repeating-linear-gradient(45deg, transparent 0 8px, #d99a0022 8px 16px); }
+.legend i[style*="d99a00"] { background-image: repeating-linear-gradient(45deg, transparent 0 3px, #d99a00 3px 5px) !important; }
