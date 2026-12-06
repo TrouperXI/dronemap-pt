@@ -183,7 +183,7 @@ function verdictFor(inside) {
   const hasExc = hasException;
   const limOf = (z) => z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL;
   const lines = inside.map((z) => ({ z, lim: limOf(z) })).filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
-    .map(({ z, lim }) => ({ lim, z, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
+    .map(({ z, lim }) => ({ lim, z, text: z.name }));
   const minLim = lines.length ? lines[0].lim : null;
   const decisive = lines.filter((l) => l.lim === minLim);
   decisive.forEach((l) => { if (hasExc(l.z)) l.text += ' · com exceções (ver cartão)'; });
