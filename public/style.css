@@ -226,3 +226,7 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 .badge--OBSTACLE { background: #fbf0cf; color: #6b4a00; }
 .zone--OBSTACLE .zone__head { background-image: repeating-linear-gradient(45deg, transparent 0 8px, #d99a0022 8px 16px); }
 .legend i[style*="d99a00"] { background-image: repeating-linear-gradient(45deg, transparent 0 3px, #d99a00 3px 5px) !important; }
+
+.coords { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sv { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 99px; background: #e6eefb; color: #0f3d73; font-weight: 700; font-size: .8rem; text-decoration: none; min-height: 32px; }
+.sv .ico { width: 16px; height: 16px; }

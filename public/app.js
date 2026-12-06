@@ -219,6 +219,7 @@ const ICONS = {
   focus: I('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>'),
   building: I('<path d="M5 21V5l9-2v18M14 8h5v13M3 21h18M8 8h2M8 12h2M8 16h2"/>'),
   up: I('<path d="M12 20V5M6 11l6-6 6 6"/>'),
+  street: I('<circle cx="12" cy="5" r="2.5"/><path d="M12 9v6m-4-4l4 1 4-1M9 21l3-6 3 6"/>'),
   height: I('<path d="M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4"/>'),
 };
 function steps(z) {
@@ -292,7 +293,7 @@ function renderResult(lng, lat) {
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[zoneClass(z)].color}"></span>${esc(z.name)} — ${TYPES[zoneClass(z)].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
   $('#result').innerHTML = `${bannerHtml(v)}
-    <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
+    <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)} <a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.street}Street View</a></p>
     ${cardsHtml(inside, v)}${nearHtml}
 `;
 }
@@ -305,12 +306,10 @@ const map = new maplibregl.Map({
     version: 8,
     sources: {
       osm: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap' },
-      topo: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'], attribution: 'Terreno © Esri' },
       sat: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagem © Esri' },
     },
     layers: [
       { id: 'osm', type: 'raster', source: 'osm' },
-      { id: 'topo', type: 'raster', source: 'topo', layout: { visibility: 'none' } },
       { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } },
     ],
   },
@@ -373,7 +372,7 @@ function updateLegendCounts() {
 }
 document.querySelectorAll('[data-base]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-base]').forEach((x) => x.classList.toggle('on', x === b));
-  for (const id of ['osm', 'topo', 'sat']) map.setLayoutProperty(id, 'visibility', b.dataset.base === id ? 'visible' : 'none');
+  for (const id of ['osm', 'sat']) map.setLayoutProperty(id, 'visibility', b.dataset.base === id ? 'visible' : 'none');
 }));
 document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('click', () => {
   const [w, s, e, n] = b.dataset.bounds.split(',').map(Number);
