@@ -81,6 +81,8 @@ function activeOn(z, dayStr) {
 // Zona "Condições nacionais" (PT00003): cobre o país todo, é um aviso geral e não uma zona local.
 const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
 // Altura de voo escolhida (m). Zonas com "até X m SFC" passam a exigir autorização acima de X.
+// Zona "verde" para a altura escolhida: 120 m = zonas sem restrição; 30/60/80 m = zonas com limite "até X m" >= altura.
+const greenFor = (z) => altSel >= 120 ? z.type === 'NO_RESTRICTION' : freeHeight(z) >= altSel;
 let altSel = null; // altura escolhida nos botões (null = todas as zonas)
 const flightH = () => altSel || 120;
 const activeZones = () => {
@@ -181,7 +183,7 @@ function verdictFor(inside, H = 120) {
   if (H < GENERAL) {
     if (h >= H) { cls = 'NONE'; label = 'Altura de voo'; sub = 'Permitido sem autorização'; return { cls, big: `${H} m`, label, sub, notes: '' }; }
     const proh = why.some((z) => z.type === 'PROHIBITED');
-    return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido' : h > 0 ? `Sem autorização só até ${h} m` : 'Só com autorização', notes: '' };
+    return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização a qualquer altura', notes: '' };
   }
   return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
 }
@@ -278,7 +280,7 @@ function zonesGeoJSON() {
   const feats = [];
   // Com uma altura escolhida: só as zonas onde se pode voar até essa altura sem autorização, a verde.
   const list = altSel
-    ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && freeHeight(z) >= altSel).map((z) => ({ ...z, type: 'FREE' }))
+    ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && greenFor(z)).map((z) => ({ ...z, type: 'FREE' }))
     : activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank);
   for (const z of list)
     for (const poly of z.polys) feats.push({ type: 'Feature', properties: { type: z.type }, geometry: { type: 'Polygon', coordinates: poly } });
@@ -334,11 +336,11 @@ document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('cl
 }));
 $('#day').value = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD na hora local
 function buildAltBar() {
-  const hs = [...new Set(zones.map(freeHeight).filter((h) => h != null))].sort((a, b) => a - b);
+  const hs = [...new Set(zones.map(freeHeight).filter((h) => h != null)), 120].sort((a, b) => a - b);
   $('#altchips').innerHTML = [null, ...hs].map((h) => `<button type="button" data-alt="${h ?? ''}" class="${h === altSel ? 'on' : ''}">${h ? h + ' m' : 'Todas'}</button>`).join('');
-  const n = altSel ? zones.filter((z) => !isNational(z) && freeHeight(z) >= altSel).length : 0;
+  const n = altSel ? zones.filter((z) => !isNational(z) && greenFor(z)).length : 0;
   $('#althint').textContent = altSel
-    ? `A verde: ${n} zonas onde podes voar até ${altSel} m sem autorização. Acima disso, pede autorização.`
+    ? (altSel >= 120 ? `A verde: ${n} zonas sem restrição de altura (podes voar até 120 m). Fora de zonas, o limite também é 120 m.` : `A verde: ${n} zonas onde podes voar até ${altSel} m sem autorização. Acima disso, pede autorização.`)
     : 'Escolhe uma altura para ver a verde onde podes voar sem autorização.';
 }
 $('#altchips').addEventListener('click', (ev) => {
