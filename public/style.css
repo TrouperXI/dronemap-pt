@@ -217,3 +217,6 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 .strip__warn .ico { width: 16px; height: 16px; flex: none; }
 .strip .strip__warn { display: inline-flex; background: #fff; color: #c4182b; padding: 4px 10px 4px 8px; border-radius: 8px; margin-top: 6px; opacity: 1; }
 .strip .strip__warn .ico { color: #d62839; }
+
+.warnpill { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px 4px 8px; background: #fff; color: #c4182b; border: 1px solid #f3b9c0; border-radius: 8px; font-size: .8rem; font-weight: 700; line-height: 1.25; }
+.warnpill .ico { width: 16px; height: 16px; flex: none; color: #d62839; }

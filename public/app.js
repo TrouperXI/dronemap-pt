@@ -166,10 +166,16 @@ function notice(z) {
   if (/pagina web/.test(m)) return 'Regras locais: lê o cartão';
   return z.type === 'CONDITIONAL' ? 'Tem condições: lê o cartão' : 'Lê o cartão';
 }
+const hasException = (z) => /fora dos perimetros urbanos|exceto/.test(norm(z.message));
+// Aviso a mostrar no cabeçalho do cartão (zonas que não limitam a altura, ou proibições com exceções).
+function cardNotice(z) {
+  if (z.type === 'NO_RESTRICTION' || (z.type === 'CONDITIONAL' && freeHeight(z) == null)) return notice(z);
+  return hasException(z) ? 'Com exceções: lê o cartão' : '';
+}
 function verdictFor(inside) {
   // Altura máxima a que podes voar SEM pedir autorização neste ponto (120 m = limite geral).
   const GENERAL = 120;
-  const hasExc = (z) => /fora dos perimetros urbanos|exceto/.test(norm(z.message));
+  const hasExc = hasException;
   const limOf = (z) => z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL;
   const lines = inside.map((z) => ({ z, lim: limOf(z) })).filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
     .map(({ z, lim }) => ({ lim, z, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
@@ -234,7 +240,8 @@ function zoneCard(z) {
   return `<details class="zone zone--${z.type}">
     <summary class="zone__head"><span class="zone__icon">${ICONS[z.type]}</span>
       <div><h3>${esc(z.name)}</h3>
-      <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div></div>
+      <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
+      ${cardNotice(z) ? `<div class="warnpill">${ICONS.CONDITIONAL}<span>${esc(cardNotice(z))}</span></div>` : ''}</div>
       <span class="zone__chev">${I('<path d="M6 9l6 6 6-6"/>')}</span>
     </summary>
     ${obstacleOnly(z) || freeHeight(z) != null ? steps(z) : ''}
