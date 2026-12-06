@@ -65,8 +65,13 @@ function buildZone(f) {
   let w = 180, s = 90, e = -180, n = -90;
   for (const poly of polys) for (const [x, y] of poly[0]) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
   const ext = p.extendedProperties || {};
+  const rawType = TYPES[p.type] ? p.type : 'NO_RESTRICTION', msg = norm(pt(p.message));
+  // Quando a mensagem oficial contradiz o tipo da ANAC, manda o que a mensagem diz (o tipo original fica em 'Mais detalhes').
+  let type = rawType;
+  if (/todos os voos proibidos na categoria aberta|no fly zone|^interdito/.test(msg)) type = 'PROHIBITED';
+  else if (rawType === 'PROHIBITED' && /carecem? de autoriza/.test(msg)) type = 'REQ_AUTHORIZATION';
   return {
-    id: p.identifier, name: pt(p.name), type: TYPES[p.type] ? p.type : 'NO_RESTRICTION',
+    id: p.identifier, name: pt(p.name), type, rawType,
     reasons: (p.reason || []).map((r) => REASONS[r] || r), message: pt(p.message),
     authority: (p.zoneAuthority || [])[0] || null, notam: ext.notam_inf || '', temporary: !!ext.notam_inf,
     layer: g.layer || null, polys, bbox: [w, s, e, n],
@@ -108,21 +113,22 @@ function explain(z) {
     return `Sem autorização podes voar até ${r[1]} m acima do solo. Se houver, num raio de 75 m do drone, um obstáculo (natural ou artificial) mais alto que ${r[1]} m, podes subir até à altura desse obstáculo. Acima disso é preciso autorização da ANAC. O drone tem de indicar a altura de voo em tempo real; sem essa função não podes voar acima do obstáculo mais próximo num raio de 75 m. (Regra das áreas de proteção do aeródromo, aplicável durante o seu horário de funcionamento.)`;
   if (/zona de protecao especial para aves/.test(m))
     return 'Zona de Proteção Especial para aves: é proibido perturbar as aves. Mais informação junto do ICNF.';
-  if ((r = m.match(/consultar a pagina web d[oa] (.+?)\.?$/)))
-    return `As regras locais estão na página da entidade responsável (${r[1].toUpperCase()}) — consulta-a antes de voar.`;
+  if ((r = m.match(/consultar a pagina web d[oa] (.+?)\.?$/))) {
+    const who = r[1].toUpperCase();
+    return z.type === 'PROHIBITED' ? `Voo proibido. Os pormenores estão na página de ${who}.`
+      : z.type === 'REQ_AUTHORIZATION' ? `Requer autorização de ${who}. A página dessa entidade explica como pedir.`
+      : `As regras locais estão na página de ${who} — consulta-a antes de voar.`;
+  }
   if (/restricoes de acordo com as areas publicadas/.test(m))
     return 'As restrições dependem da sub-área (proibida, área 1, 2 ou 3). Consulta as áreas publicadas para o teu ponto exato.';
   if (/^carece de autoriza/.test(m))
-    return 'Requer autorização da entidade responsável, exceto em áreas fora dos regimes de proteção.';
-  if (/^interdito/.test(m)) return 'Voo interdito segundo o diploma indicado na mensagem oficial.';
+    return 'Requer autorização da entidade responsável, exceto em áreas não abrangidas por regimes de proteção.';
+  if (/^interdito/.test(m))
+    return /fora dos perimetros urbanos/.test(m) ? 'Voo proibido fora dos perímetros urbanos (dentro deles esta regra não se aplica), segundo o diploma da mensagem oficial.'
+      : /exceto em areas nao abrangidas/.test(m) ? 'Voo proibido, exceto em áreas não abrangidas por regimes de proteção, segundo o diploma da mensagem oficial.'
+      : 'Voo interdito segundo o diploma indicado na mensagem oficial.';
   return '';
 }
-const TYPE_SUMMARY = {
-  PROHIBITED: 'Voo proibido.',
-  REQ_AUTHORIZATION: 'Voar aqui requer autorização prévia da entidade indicada.',
-  CONDITIONAL: 'Permitido apenas cumprindo as condições indicadas.',
-  NO_RESTRICTION: 'A ANAC classifica esta zona como "sem restrição" (NO_RESTRICTION): não acrescenta nenhuma proibição ou autorização. É só informação. As regras gerais continuam a aplicar-se (máx. 120 m, à vista, registo…).',
-};
 
 // Zonas "até à altura do obstáculo (raio 75 m)": sem número fixo; só podes voar até à altura de um obstáculo próximo.
 const obstacleOnly = (z) => /ate a altura obstaculo raio/.test(norm(z.message));
@@ -152,48 +158,28 @@ function analyse(lng, lat) {
 }
 
 /* ---------- render do resultado ---------- */
-function verdictFor(inside, H = 120) {
-  // Altura máxima a que podes voar SEM pedir autorização neste ponto.
+function verdictFor(inside) {
+  // Altura máxima a que podes voar SEM pedir autorização neste ponto (120 m = limite geral).
   const GENERAL = 120;
-  let h = GENERAL, why = [];
-  for (const z of inside) {
-    let lim = GENERAL;
-    if (z.type === 'PROHIBITED') lim = 0;
-    else if (freeHeight(z) != null) lim = freeHeight(z);
-    else if (z.type === 'REQ_AUTHORIZATION' && !obstacleOnly(z)) lim = 0;
-    if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
-  }
-  const obst = inside.filter((z) => z.type !== 'PROHIBITED' && freeHeight(z) == null && obstacleOnly(z));
-  const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
-    .filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
-    .map(({ z, lim }) => ({ ok: lim >= H, lim, z, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
-  const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
-  const notes = kinds.length ? kinds.join(' + ') : '';
-  let cls, label, sub;
-  if (h === 0) {
-    const proh = why.some((z) => z.type === 'PROHIBITED');
-    cls = proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION';
-    label = proh ? 'Voo proibido' : 'Só com autorização';
-    sub = proh ? 'Não podes voar aqui sem autorização expressa da ANAC.' : 'Pede autorização à entidade indicada antes de voar.';
-  } else if (h < GENERAL) {
-    cls = 'CONDITIONAL'; label = 'Altura máxima sem autorização';
-    sub = 'Acima disto precisas de autorização. Vê a regra no cartão abaixo.';
-  } else if (obst.length) {
-    cls = 'CONDITIONAL'; label = 'Só até à altura do obstáculo mais próximo (raio 75 m)'; sub = 'Acima disso precisas de autorização.';
-  } else {
-    cls = 'NONE'; label = 'Altura máxima';
-    sub = 'Sem condições especiais';
-  }
+  const hasExc = (z) => /fora dos perimetros urbanos|exceto/.test(norm(z.message));
+  const limOf = (z) => z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL;
+  const lines = inside.map((z) => ({ z, lim: limOf(z) })).filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
+    .map(({ z, lim }) => ({ lim, z, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
   const minLim = lines.length ? lines[0].lim : null;
   const decisive = lines.filter((l) => l.lim === minLim);
-  const ids = new Set(decisive.map((l) => l.z.id));
-  const shown = decisive.slice(0, 2), more = decisive.length - shown.length;
-  if (H < GENERAL) {
-    if (h >= H) { cls = 'NONE'; label = 'Altura de voo'; sub = 'Permitido sem autorização'; return { cls, big: `${H} m`, label, sub, notes: '', lines }; }
-    const proh = why.some((z) => z.type === 'PROHIBITED');
-    return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização', notes: '', lines };
-  }
-  return { cls, big: h === 0 ? 'NÃO' : obst.length && h >= GENERAL ? 'Obstáculo' : `${h} m`, label, sub, notes, lines: shown, more, ids, h, obstacle: obst.length > 0 && h >= GENERAL, proh: h === 0 && why.some((z) => z.type === 'PROHIBITED'), kinds };
+  decisive.forEach((l) => { if (hasExc(l.z)) l.text += ' · com exceções (ver cartão)'; });
+  // máximo numérico entre as zonas que não são "só obstáculo"
+  const nums = inside.filter((z) => limOf(z) > 1 && limOf(z) < GENERAL).map(limOf);
+  const h = minLim === 0 ? 0 : nums.length ? Math.min(...nums) : GENERAL;
+  const obstacle = minLim === 1;
+  // zonas "sem restrição" ou condicionadas sem número: livre até 120 m, mas há algo a ler no cartão
+  const notes = inside.filter((z) => limOf(z) >= GENERAL);
+  const kinds = [...new Set(notes.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
+  return {
+    lines: decisive.slice(0, 2), more: Math.max(0, decisive.length - 2), ids: new Set(decisive.map((l) => l.z.id)),
+    h, obstacle, proh: minLim === 0 && decisive.some((l) => l.z.type === 'PROHIBITED'),
+    check: !lines.length && notes.length > 0, kinds,
+  };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -211,12 +197,6 @@ const ICONS = {
   book: I('<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5"/>'),
   doc: I('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>'),
   height: I('<path d="M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4"/>'),
-};
-const ACTION = {
-  PROHIBITED: 'Não voes aqui sem autorização expressa da ANAC.',
-  REQ_AUTHORIZATION: 'Pede autorização à entidade abaixo antes de voar.',
-  CONDITIONAL: 'Podes voar se cumprires as condições indicadas.',
-  NO_RESTRICTION: 'Nada a pedir por causa desta zona. As regras gerais continuam a aplicar-se.',
 };
 function zoneCard(z) {
   const t = TYPES[z.type], a = z.authority, L = z.layer;
@@ -248,7 +228,7 @@ function zoneCard(z) {
       ${z.type !== 'REQ_AUTHORIZATION' && z.type !== 'PROHIBITED' && authName ? `<p class="official"><b>Entidade:</b> ${esc(authName)}</p><div class="chips">${contacts.join('')}</div>` : ''}
       ${L ? `<p class="official"><b>A zona abrange:</b> ${esc(`${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`)}</p>` : ''}
       ${z.message ? `<p class="official"><b>Mensagem oficial:</b> <q>${esc(z.message)}</q></p>` : ''}
-      <p class="official"><b>Classificação:</b> Restrição ${esc(z.type)}${z.reasons.length ? ` · Razão ${esc(z.reasons.join(', '))}` : ''}</p>
+      <p class="official"><b>Classificação ANAC:</b> Restrição ${esc(z.rawType)}${z.rawType !== z.type ? ' (a mensagem oficial indica ' + esc(TYPES[z.type].label.toLowerCase()) + ', por isso a app mostra assim)' : ''}${z.reasons.length ? ` · Razão ${esc(z.reasons.join(', '))}` : ''}</p>
       ${z.notam ? `<pre>${esc(z.notam)}</pre>` : ''}
     </details>
     <div class="zone__end"></div>
@@ -259,10 +239,11 @@ function bannerHtml(v) {
   if (v.h === 0) { cls = 'red'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
   else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = v.h < 120 ? `<small>máximo</small><b>${v.h} m</b>` : '<small>obstáculo num raio de</small><b>75 m</b>'; }
   else if (v.h < 120) { cls = 'amber'; title = `Livre até ${v.h} m`; right = `<b>${v.h} m</b>`; }
+  else if (v.check) { cls = 'amber'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   const sub = v.lines.length
     ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
-    : `<div class="strip__sub">${esc(v.kinds.length ? v.kinds.join(' + ') : 'Sem condições especiais')}</div>`;
+    : `<div class="strip__sub">${esc(v.check ? v.kinds.join(' + ') + ' · lê o cartão' : 'Sem zonas neste ponto')}</div>`;
   return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}</div><div class="strip__alt">${right}</div></div>`;
 }
 function cardsHtml(inside, v) {
@@ -367,6 +348,8 @@ $('#day').value = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD na hora 
 function buildAltBar() {
   const hs = [...new Set(zones.map(freeHeight).filter((h) => h != null)), 120].sort((a, b) => a - b);
   $('#altchips').innerHTML = [null, ...hs].map((h) => `<button type="button" data-alt="${h ?? ''}" class="${h === altSel ? 'on' : ''}">${h ? h + ' m' : 'Todas'}</button>`).join('');
+  document.querySelectorAll('#legend input').forEach((i) => { i.disabled = !!altSel; });
+  $('#legend').style.opacity = altSel ? .45 : 1;
   const live = zones.filter((z) => !isNational(z));
   const cnt = (k) => altSel ? live.filter((z) => altClass(z) === k).length : 0, g = cnt('FREE'), o = cnt('OBST'), r = cnt('BLOCK');
   $('#althint').textContent = altSel
