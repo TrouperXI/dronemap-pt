@@ -175,3 +175,19 @@ section.altbar { display: block; }
 .verdict--CONDITIONAL .why li { background: #0002; }
 
 .height small { display: block; margin-top: 2px; }
+
+/* ---- faixa de altura (desenho C) ---- */
+.strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 12px; padding: 12px 14px; color: #fff; }
+.strip--green { background: #1f8a4c; }
+.strip--red { background: #d62839; }
+.strip--amber { background: #d9a400; color: #2b2200; }
+.strip--stripe { background: repeating-linear-gradient(45deg, #d9a400 0 8px, #e8bd2e 8px 16px); }
+.strip__txt { min-width: 0; }
+.strip__title { font-size: 1.02rem; font-weight: 700; line-height: 1.25; }
+.strip__sub { font-size: .82rem; opacity: .92; margin-top: 2px; }
+.strip .why { margin: 4px 0 0; gap: 2px; }
+.strip .why li { display: block; padding: 0; background: none; font-size: .8rem; font-weight: 500; opacity: .95; }
+.strip__alt { flex: none; text-align: right; line-height: 1; }
+.strip__alt b { display: block; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
+.strip__alt small { display: block; font-size: .68rem; font-weight: 600; max-width: 6.5em; margin-left: auto; margin-bottom: 3px; line-height: 1.15; opacity: .9; }
+.strip--stripe .strip__alt b { font-size: 2.3rem; }

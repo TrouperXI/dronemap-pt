@@ -166,7 +166,7 @@ function verdictFor(inside, H = 120) {
   const obst = inside.filter((z) => z.type !== 'PROHIBITED' && freeHeight(z) == null && obstacleOnly(z));
   const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
     .filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
-    .map(({ z, lim }) => ({ ok: lim >= H, lim, text: `${z.name}: ${z.type === 'PROHIBITED' ? 'proibido a qualquer altura' : lim === 0 ? 'autorização necessária a qualquer altura' : lim === 1 ? 'só até à altura de um obstáculo (raio 75 m) · acima disso, autorização' : `livre até ${lim} m · acima disso, autorização`}` }));
+    .map(({ z, lim }) => ({ ok: lim >= H, lim, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
   const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
   const notes = kinds.length ? kinds.join(' + ') : '';
   let cls, label, sub;
@@ -189,7 +189,7 @@ function verdictFor(inside, H = 120) {
     const proh = why.some((z) => z.type === 'PROHIBITED');
     return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização', notes: '', lines };
   }
-  return { cls, big: h === 0 ? 'NÃO' : obst.length && h >= GENERAL ? 'Obstáculo' : `${h} m`, label, sub, notes, lines };
+  return { cls, big: h === 0 ? 'NÃO' : obst.length && h >= GENERAL ? 'Obstáculo' : `${h} m`, label, sub, notes, lines, h, obstacle: obst.length > 0 && h >= GENERAL, proh: h === 0 && why.some((z) => z.type === 'PROHIBITED'), kinds };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -248,13 +248,24 @@ function zoneCard(z) {
     </details>
   </article>`;
 }
+function bannerHtml(v) {
+  let cls, title, right;
+  if (v.h === 0) { cls = 'red'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
+  else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = '<small>obstáculo num raio de</small><b>75 m</b>'; }
+  else if (v.h < 120) { cls = 'amber'; title = `Livre até ${v.h} m`; right = `<b>${v.h} m</b>`; }
+  else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
+  const sub = v.lines.length
+    ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul>`
+    : `<div class="strip__sub">${esc(v.kinds.length ? v.kinds.join(' + ') : 'Sem condições especiais')}</div>`;
+  return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}</div><div class="strip__alt">${right}</div></div>`;
+}
 function renderResult(lng, lat) {
   const { inside, near } = analyse(lng, lat);
   const v = verdictFor(inside); // o resultado do ponto não depende do botão de altura (esse só filtra o mapa)
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.lines.length ? `<ul class="why">${v.lines.map((l) => `<li class="${l.ok ? 'ok' : 'no'}">${l.ok ? ICONS.NONE : l.lim > 0 ? ICONS.CONDITIONAL : ICONS.PROHIBITED}<span>${esc(l.text)}</span></li>`).join('')}</ul>` : v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : v.sub ? `<p>${esc(v.sub)}</p>` : ''}</div></div>
+  $('#result').innerHTML = `${bannerHtml(v)}
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
 `;
