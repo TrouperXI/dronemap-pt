@@ -167,7 +167,7 @@ function verdictFor(inside) {
     sub = 'Acima disto precisas de autorização. Vê a regra no cartão abaixo.';
   } else {
     cls = 'NONE'; label = 'Altura máxima';
-    sub = '';
+    sub = 'Sem condições especiais';
   }
   return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
 }
