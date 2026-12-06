@@ -81,8 +81,10 @@ function activeOn(z, dayStr) {
 // Zona "Condições nacionais" (PT00003): cobre o país todo, é um aviso geral e não uma zona local.
 const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
 // Altura de voo escolhida (m). Zonas com "até X m SFC" passam a exigir autorização acima de X.
-// Zona "verde" para a altura escolhida: 120 m = zonas sem restrição; 30/60/80 m = zonas com limite "até X m" >= altura.
-const greenFor = (z) => altSel >= 120 ? z.type === 'NO_RESTRICTION' : freeHeight(z) >= altSel;
+// Altura máxima (m) sem autorização que a zona permite: 0 = nunca; 120 = a zona não limita a altura.
+const zoneLimit = (z) => z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : z.type === 'REQ_AUTHORIZATION' ? 0 : 120;
+// Para a altura escolhida: FREE (verde) = zona com limite que ainda permite essa altura; BLOCK (vermelho) = exige autorização a essa altura.
+const altClass = (z) => { const l = zoneLimit(z); return l < altSel ? 'BLOCK' : l < 120 ? 'FREE' : null; };
 let altSel = null; // altura escolhida nos botões (null = todas as zonas)
 const flightH = () => altSel || 120;
 const activeZones = () => zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value));
@@ -271,13 +273,14 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
 let marker = null, mapReady = false;
-const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
+const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', 'BLOCK', '#d62839', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
 
 function zonesGeoJSON() {
   const feats = [];
   // Com uma altura escolhida: só as zonas onde se pode voar até essa altura sem autorização, a verde.
   const list = altSel
-    ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && greenFor(z)).map((z) => ({ ...z, type: 'FREE' }))
+    ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && altClass(z))
+        .map((z) => ({ ...z, type: altClass(z) })).sort((x, y) => (x.type === 'BLOCK') - (y.type === 'BLOCK'))
     : activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank);
   for (const z of list)
     for (const poly of z.polys) feats.push({ type: 'Feature', properties: { type: z.type }, geometry: { type: 'Polygon', coordinates: poly } });
@@ -291,7 +294,7 @@ function refreshZones() {
 }
 function applyFilter() {
   const on = [...document.querySelectorAll('#legend input:checked')].map((i) => i.value);
-  if (altSel) on.push('FREE');
+  if (altSel) on.push('FREE', 'BLOCK');
   for (const id of ['zones-fill', 'zones-line']) map.setFilter(id, ['in', ['get', 'type'], ['literal', on]]);
 }
 function setPoint(lng, lat, { fly = false } = {}) {
@@ -335,10 +338,11 @@ $('#day').value = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD na hora 
 function buildAltBar() {
   const hs = [...new Set(zones.map(freeHeight).filter((h) => h != null)), 120].sort((a, b) => a - b);
   $('#altchips').innerHTML = [null, ...hs].map((h) => `<button type="button" data-alt="${h ?? ''}" class="${h === altSel ? 'on' : ''}">${h ? h + ' m' : 'Todas'}</button>`).join('');
-  const n = altSel ? zones.filter((z) => !isNational(z) && greenFor(z)).length : 0;
+  const live = zones.filter((z) => !isNational(z));
+  const g = altSel ? live.filter((z) => altClass(z) === 'FREE').length : 0, r = altSel ? live.filter((z) => altClass(z) === 'BLOCK').length : 0;
   $('#althint').textContent = altSel
-    ? (altSel >= 120 ? `A verde: ${n} zonas sem restrição de altura (podes voar até 120 m). Fora de zonas, o limite também é 120 m.` : `A verde: ${n} zonas onde podes voar até ${altSel} m sem autorização. Acima disso, pede autorização.`)
-    : 'Escolhe uma altura para ver a verde onde podes voar sem autorização.';
+    ? `A ${altSel} m — Verde: livre (${g}) · Vermelho: precisa de autorização (${r}) · Sem cor: livre.`
+    : 'Escolhe uma altura para ver no mapa onde podes (verde) ou não (vermelho) voar sem autorização.';
 }
 $('#altchips').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
