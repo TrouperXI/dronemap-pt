@@ -150,30 +150,61 @@ function verdictFor(inside) {
   const extra = inside.length > 1 ? ` Há ${inside.length} zonas sobrepostas — aplica-se o mais restritivo.` : '';
   return { cls: top, title: titles[top], text: TYPE_SUMMARY[top] + extra };
 }
+const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONS = {
+  PROHIBITED: I('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+  REQ_AUTHORIZATION: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  CONDITIONAL: I('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>'),
+  NO_RESTRICTION: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>'),
+  NONE: I('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),
+  alt: I('<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>'),
+  cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  org: I('<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/>'),
+  mail: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+  phone: I('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>'),
+  web: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+  book: I('<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5"/>'),
+  doc: I('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>'),
+  height: I('<path d="M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4"/>'),
+};
+const ACTION = {
+  PROHIBITED: 'Não voes aqui sem autorização expressa da ANAC.',
+  REQ_AUTHORIZATION: 'Pede autorização à entidade abaixo antes de voar.',
+  CONDITIONAL: 'Podes voar se cumprires as condições indicadas.',
+  NO_RESTRICTION: 'Nada a pedir por causa desta zona. As regras gerais continuam a aplicar-se.',
+};
 function zoneCard(z) {
   const t = TYPES[z.type], a = z.authority, L = z.layer;
   const ex = explain(z);
-  const rows = [];
-  if (L) rows.push(['Altitude', `${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`]);
+  const fact = (ic, label, val) => `<div class="fact">${ICONS[ic]}<div><small>${label}</small><b>${val}</b></div></div>`;
+  const facts = [];
+  if (L) facts.push(fact('alt', 'Altitude', esc(`${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`)));
   const per = z.periods[0];
-  if (z.temporary && per) rows.push(['Validade', `${fmtDate(per[0])} → ${fmtDate(per[1])}`]);
+  if (z.temporary && per) facts.push(fact('cal', 'Validade', esc(`${fmtDate(per[0])} → ${fmtDate(per[1])}`)));
+  const contacts = [];
   if (a) {
-    const name = [pt(a.name), pt(a.service)].filter(Boolean).join(' — ');
-    rows.push(['Entidade', esc(name)]);
-    if (a.email) rows.push(['Email', `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>`]);
-    if (a.phone) rows.push(['Telefone', `<a href="tel:+${esc(String(a.phone).replace(/\D/g, ''))}">+${esc(String(a.phone).replace(/\D/g, ''))}</a>`]);
-    if (a.siteURL) rows.push(['Site', `<a href="${esc(a.siteURL)}" target="_blank" rel="noopener">${esc(a.siteURL.replace(/^https?:\/\/(www\.)?/, ''))}</a>`]);
+    const phone = a.phone ? String(a.phone).replace(/\D/g, '') : '';
+    if (a.email) contacts.push(`<a class="chip" href="mailto:${esc(a.email)}">${ICONS.mail}${esc(a.email)}</a>`);
+    if (phone) contacts.push(`<a class="chip" href="tel:+${esc(phone)}">${ICONS.phone}+${esc(phone)}</a>`);
+    if (a.siteURL) contacts.push(`<a class="chip" href="${esc(a.siteURL)}" target="_blank" rel="noopener">${ICONS.web}${esc(a.siteURL.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>`);
   }
-  rows.push(['Classificação ANAC', esc(`Restrição: ${z.type}` + (z.reasons.length ? ` · Razão: ${z.reasons.join(', ')}` : ''))]);
-  const rowsHtml = rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Altitude' || k === 'Validade' || k === 'Classificação ANAC' ? esc(v) : v}</dd>`).join('');
+  const authName = a ? [pt(a.name), pt(a.service)].filter(Boolean).join(' — ') : '';
   return `<article class="zone zone--${z.type}">
-    <h3>${esc(z.name)}</h3>
-    <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
-    ${freeHeight(z) ? `<p class="height"><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></p>` : ''}
-    ${ex ? `<p class="explain">${esc(ex)}</p>` : ''}
-    ${z.message ? `<p class="official">Mensagem oficial: <q>${esc(z.message)}</q></p>` : ''}
-    <dl class="meta">${rowsHtml}</dl>
-    ${z.notam ? `<details><summary>Texto do NOTAM</summary><pre>${esc(z.notam)}</pre></details>` : ''}
+    <header class="zone__head"><span class="zone__icon">${ICONS[z.type]}</span>
+      <div><h3>${esc(z.name)}</h3>
+      <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div></div>
+    </header>
+    <p class="action">${esc(ACTION[z.type])}</p>
+    ${freeHeight(z) ? `<p class="height">${ICONS.height}<span><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></span></p>` : ''}
+    ${ex ? `<p class="explain">${ICONS.book}<span>${esc(ex)}</span></p>` : ''}
+    ${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}
+    ${authName ? `<div class="authority">${ICONS.org}<div><small>Entidade a contactar</small><b>${esc(authName)}</b></div></div>` : ''}
+    ${contacts.length ? `<div class="chips">${contacts.join('')}</div>` : ''}
+    <details class="raw"><summary>${ICONS.doc}Texto oficial da ANAC</summary>
+      ${z.message ? `<p class="official"><q>${esc(z.message)}</q></p>` : ''}
+      <p class="official">Classificação: Restrição ${esc(z.type)}${z.reasons.length ? ` · Razão ${esc(z.reasons.join(', '))}` : ''}</p>
+      ${z.notam ? `<pre>${esc(z.notam)}</pre>` : ''}
+    </details>
   </article>`;
 }
 function renderResult(lng, lat) {
@@ -182,7 +213,7 @@ function renderResult(lng, lat) {
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls}"><h2>${esc(v.title)}</h2><p>${esc(v.text)}</p></div>
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls}">${ICONS[v.cls]}<div><h2>${esc(v.title)}</h2><p>${esc(v.text)}</p></div></div>
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
     ${nationalNote() ? `<p class="hint"><strong>Condições nacionais (todo o país):</strong> ${esc(nationalNote())}</p>` : ''}`;

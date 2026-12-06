@@ -112,3 +112,37 @@ input[type=date] { padding: 7px 10px; border: 1px solid var(--line); border-radi
   .regions button { padding: 9px 12px; }
   .legend label { padding: 4px 0; }
 }
+
+/* ---- cartões com ícones e cores ---- */
+.ico { width: 20px; height: 20px; flex: none; }
+.verdict { display: flex; gap: 12px; align-items: flex-start; }
+.verdict > .ico { width: 34px; height: 34px; margin-top: 2px; }
+.zone { --zc: var(--info); --zbg: #eef2f8; padding: 0; overflow: hidden; border-left-width: 6px; border-left-color: var(--zc); }
+.zone--PROHIBITED { --zc: var(--prohibited); --zbg: #fde6e9; }
+.zone--REQ_AUTHORIZATION { --zc: var(--auth); --zbg: #ffeed8; }
+.zone--CONDITIONAL { --zc: #d9a400; --zbg: #fbf2d3; }
+.zone > * { margin-left: 14px; margin-right: 14px; }
+.zone__head { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; background: var(--zbg); }
+.zone__icon { width: 38px; height: 38px; border-radius: 50%; background: var(--zc); color: #fff; display: grid; place-items: center; flex: none; }
+.zone__icon .ico { width: 22px; height: 22px; }
+.zone__head h3 { margin: 0 0 5px; }
+.zone__head .badges { margin: 0; }
+.action { margin-top: 10px; margin-bottom: 8px; font-weight: 600; font-size: .9rem; color: var(--zc); filter: brightness(.7); }
+.height, .explain, .authority { display: flex; gap: 10px; align-items: flex-start; }
+.height > .ico, .explain > .ico, .authority > .ico { margin-top: 2px; color: var(--muted); }
+.explain { background: #eaf2ff; }
+.explain > .ico { color: #1b4c9c; }
+.height > .ico { color: #8a6400; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.fact { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #f4f6f9; border-radius: 8px; }
+.fact .ico { color: var(--brand); }
+.fact small, .authority small { display: block; color: var(--muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+.fact b, .authority b { font-size: .84rem; font-weight: 600; }
+.authority { padding: 8px 10px; background: #f4f6f9; border-radius: 8px; margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 99px; background: #e6eefb; color: #0f3d73; font-size: .8rem; font-weight: 600; text-decoration: none; min-height: 34px; }
+.chip .ico { width: 16px; height: 16px; }
+.raw { margin-top: 0; margin-bottom: 12px; }
+.raw summary { display: flex; gap: 6px; align-items: center; }
+.raw summary .ico { width: 16px; height: 16px; }
+.raw .official { margin: 6px 0 0; }
