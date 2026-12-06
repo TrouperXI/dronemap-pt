@@ -196,8 +196,18 @@ const ICONS = {
   web: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
   book: I('<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5"/>'),
   doc: I('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>'),
+  focus: I('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>'),
+  building: I('<path d="M5 21V5l9-2v18M14 8h5v13M3 21h18M8 8h2M8 12h2M8 16h2"/>'),
+  up: I('<path d="M12 20V5M6 11l6-6 6 6"/>'),
   height: I('<path d="M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4"/>'),
 };
+function steps(z) {
+  const f = freeHeight(z);
+  const rows = f != null
+    ? [['up', `Até ${f} m: livre`, 'acima do solo'], ['focus', 'Obstáculo mais alto num raio de 75 m?', 'Se houver, sobes até à altura dele'], ['building', 'Acima disso: autorização', 'da ANAC']]
+    : [['focus', 'Olha à tua volta: 75 m', 'em todas as direções'], ['building', 'Vê o obstáculo mais alto', 'árvore, prédio, torre…'], ['up', 'Essa é a tua altura máxima', 'acima dela: autorização']];
+  return `<ol class="steps">${rows.map(([ic, t, sub], i) => `<li><span class="steps__n">${i + 1}</span><div><b>${esc(t)}</b><small>${esc(sub)}</small></div>${ICONS[ic]}</li>`).join('')}</ol>`;
+}
 function zoneCard(z) {
   const t = TYPES[z.type], a = z.authority, L = z.layer;
   const ex = explain(z);
@@ -219,8 +229,7 @@ function zoneCard(z) {
       <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div></div>
       <span class="zone__chev">${I('<path d="M6 9l6 6 6-6"/>')}</span>
     </summary>
-    ${obstacleOnly(z) && freeHeight(z) == null ? `<p class="height">${ICONS.height}<span><strong>Obstáculo</strong> altura máxima sem autorização<small>até à altura do obstáculo mais alto num raio de 75 m · acima disso: autorização</small></span></p>` : ''}
-    ${freeHeight(z) ? `<p class="height">${ICONS.height}<span><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></span></p>` : ''}
+    ${obstacleOnly(z) || freeHeight(z) != null ? steps(z) : ''}
     ${ex ? `<p class="explain">${ICONS.book}<span>${esc(ex)}</span></p>` : ''}
     ${z.type === 'REQ_AUTHORIZATION' || z.type === 'PROHIBITED' ? `<div class="authority">${ICONS.org}<div><small>Pedir autorização a</small><b>${esc(authName)}</b></div></div>${contacts.length ? `<div class="chips">${contacts.join('')}</div>` : ''}` : ''}
     ${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}

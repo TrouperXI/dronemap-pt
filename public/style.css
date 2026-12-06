@@ -202,3 +202,13 @@ details.zone > summary::-webkit-details-marker { display: none; }
 details.zone[open] > .zone__head .zone__chev { transform: rotate(180deg); }
 .zone__end { height: 4px; margin: 0; }
 details.zone[open] > .zone__head + * { margin-top: 10px; }
+
+.steps { list-style: none; margin-bottom: 8px; padding: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.steps li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps__n { width: 28px; height: 28px; border-radius: 50%; background: #e6eefb; color: #0f3d73; display: grid; place-items: center; font-weight: 700; flex: none; }
+.steps li > div { flex: 1; min-width: 0; }
+.steps b { display: block; font-size: .95rem; line-height: 1.25; }
+.steps small { color: var(--muted); font-size: .76rem; }
+.steps .ico { width: 26px; height: 26px; color: var(--muted); }
+.steps li:last-child .ico { color: #1f8a4c; }
