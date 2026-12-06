@@ -154,7 +154,7 @@ function verdictFor(inside) {
     else if (z.type === 'REQ_AUTHORIZATION') lim = 0;
     if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
   }
-  const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label} (${z.type})${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
+  const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
   const notes = kinds.length ? 'Tipo de zona: ' + kinds.join(' + ') : '';
   let cls, label, sub;
   if (h === 0) {
