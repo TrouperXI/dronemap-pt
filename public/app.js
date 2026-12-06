@@ -84,7 +84,7 @@ const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
 // Altura máxima (m) sem autorização que a zona permite: 0 = nunca; 120 = a zona não limita a altura.
 const zoneLimit = (z) => z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : z.type === 'REQ_AUTHORIZATION' ? 0 : 120;
 // Para a altura escolhida: FREE (verde) = zona com limite que ainda permite essa altura; BLOCK (vermelho) = exige autorização a essa altura.
-const altClass = (z) => { const l = zoneLimit(z); return l < altSel ? 'BLOCK' : l < 120 ? 'FREE' : null; };
+const altClass = (z) => { const l = zoneLimit(z); return l < altSel ? (obstacleOnly(z) ? 'OBST' : 'BLOCK') : l < 120 ? 'FREE' : null; };
 let altSel = null; // altura escolhida nos botões (null = todas as zonas)
 const flightH = () => altSel || 120;
 const activeZones = () => zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value));
@@ -124,6 +124,8 @@ const TYPE_SUMMARY = {
   NO_RESTRICTION: 'A ANAC classifica esta zona como "sem restrição" (NO_RESTRICTION): não acrescenta nenhuma proibição ou autorização. É só informação. As regras gerais continuam a aplicar-se (máx. 120 m, à vista, registo…).',
 };
 
+// Zonas "até à altura do obstáculo (raio 75 m)": sem número fixo; só podes voar até à altura de um obstáculo próximo.
+const obstacleOnly = (z) => /ate a altura obstaculo raio/.test(norm(z.message));
 // Altura máxima (m) permitida sem autorização, quando a mensagem oficial a indica.
 function freeHeight(z) {
   const r = norm(z.message).match(/ate (\d+) ?m ?sfc/);
@@ -158,12 +160,13 @@ function verdictFor(inside, H = 120) {
     let lim = GENERAL;
     if (z.type === 'PROHIBITED') lim = 0;
     else if (freeHeight(z) != null) lim = freeHeight(z);
-    else if (z.type === 'REQ_AUTHORIZATION') lim = 0;
+    else if (z.type === 'REQ_AUTHORIZATION' && !obstacleOnly(z)) lim = 0;
     if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
   }
-  const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
+  const obst = inside.filter((z) => z.type !== 'PROHIBITED' && freeHeight(z) == null && obstacleOnly(z));
+  const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
     .filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
-    .map(({ z, lim }) => ({ ok: lim >= H, lim, text: `${z.name}: ${z.type === 'PROHIBITED' ? 'proibido a qualquer altura' : lim === 0 ? 'autorização necessária a qualquer altura' : `livre até ${lim} m · acima disso, autorização`}` }));
+    .map(({ z, lim }) => ({ ok: lim >= H, lim, text: `${z.name}: ${z.type === 'PROHIBITED' ? 'proibido a qualquer altura' : lim === 0 ? 'autorização necessária a qualquer altura' : lim === 1 ? 'só até à altura de um obstáculo (raio 75 m) · acima disso, autorização' : `livre até ${lim} m · acima disso, autorização`}` }));
   const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
   const notes = kinds.length ? kinds.join(' + ') : '';
   let cls, label, sub;
@@ -175,6 +178,8 @@ function verdictFor(inside, H = 120) {
   } else if (h < GENERAL) {
     cls = 'CONDITIONAL'; label = 'Altura máxima sem autorização';
     sub = 'Acima disto precisas de autorização. Vê a regra no cartão abaixo.';
+  } else if (obst.length) {
+    cls = 'CONDITIONAL'; label = 'Só até à altura do obstáculo mais próximo (raio 75 m)'; sub = 'Acima disso precisas de autorização.';
   } else {
     cls = 'NONE'; label = 'Altura máxima';
     sub = 'Sem condições especiais';
@@ -184,7 +189,7 @@ function verdictFor(inside, H = 120) {
     const proh = why.some((z) => z.type === 'PROHIBITED');
     return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização', notes: '', lines };
   }
-  return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, lines };
+  return { cls, big: h === 0 ? 'NÃO' : obst.length && h >= GENERAL ? 'Obstáculo' : `${h} m`, label, sub, notes, lines };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -229,6 +234,7 @@ function zoneCard(z) {
       <div><h3>${esc(z.name)}</h3>
       <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div></div>
     </header>
+    ${obstacleOnly(z) && freeHeight(z) == null ? `<p class="height">${ICONS.height}<span><strong>Obstáculo</strong> altura máxima sem autorização<small>até à altura do obstáculo mais alto num raio de 75 m · acima disso: autorização</small></span></p>` : ''}
     ${freeHeight(z) ? `<p class="height">${ICONS.height}<span><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></span></p>` : ''}
     ${ex ? `<p class="explain">${ICONS.book}<span>${esc(ex)}</span></p>` : ''}
     ${z.type === 'REQ_AUTHORIZATION' || z.type === 'PROHIBITED' ? `<div class="authority">${ICONS.org}<div><small>Pedir autorização a</small><b>${esc(authName)}</b></div></div>${contacts.length ? `<div class="chips">${contacts.join('')}</div>` : ''}` : ''}
@@ -273,14 +279,14 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
 let marker = null, mapReady = false;
-const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', 'BLOCK', '#d62839', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
+const colorExpr = ['match', ['get', 'type'], 'FREE', '#1f9d55', 'BLOCK', '#d62839', 'OBST', '#f4a300', ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
 
 function zonesGeoJSON() {
   const feats = [];
   // Com uma altura escolhida: só as zonas onde se pode voar até essa altura sem autorização, a verde.
   const list = altSel
     ? zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value) && altClass(z))
-        .map((z) => ({ ...z, type: altClass(z) })).sort((x, y) => (x.type === 'BLOCK') - (y.type === 'BLOCK'))
+        .map((z) => ({ ...z, type: altClass(z) })).sort((x, y) => ['FREE', 'OBST', 'BLOCK'].indexOf(x.type) - ['FREE', 'OBST', 'BLOCK'].indexOf(y.type))
     : activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank);
   for (const z of list)
     for (const poly of z.polys) feats.push({ type: 'Feature', properties: { type: z.type }, geometry: { type: 'Polygon', coordinates: poly } });
@@ -294,7 +300,7 @@ function refreshZones() {
 }
 function applyFilter() {
   const on = [...document.querySelectorAll('#legend input:checked')].map((i) => i.value);
-  if (altSel) on.push('FREE', 'BLOCK');
+  if (altSel) on.push('FREE', 'OBST', 'BLOCK');
   for (const id of ['zones-fill', 'zones-line']) map.setFilter(id, ['in', ['get', 'type'], ['literal', on]]);
 }
 function setPoint(lng, lat, { fly = false } = {}) {
@@ -339,9 +345,9 @@ function buildAltBar() {
   const hs = [...new Set(zones.map(freeHeight).filter((h) => h != null)), 120].sort((a, b) => a - b);
   $('#altchips').innerHTML = [null, ...hs].map((h) => `<button type="button" data-alt="${h ?? ''}" class="${h === altSel ? 'on' : ''}">${h ? h + ' m' : 'Todas'}</button>`).join('');
   const live = zones.filter((z) => !isNational(z));
-  const g = altSel ? live.filter((z) => altClass(z) === 'FREE').length : 0, r = altSel ? live.filter((z) => altClass(z) === 'BLOCK').length : 0;
+  const cnt = (k) => altSel ? live.filter((z) => altClass(z) === k).length : 0, g = cnt('FREE'), o = cnt('OBST'), r = cnt('BLOCK');
   $('#althint').textContent = altSel
-    ? `A ${altSel} m — Verde: livre (${g}) · Vermelho: precisa de autorização (${r}) · Sem cor: livre.`
+    ? `A ${altSel} m — Verde: livre (${g}) · Laranja: só junto a obstáculos (${o}) · Vermelho: precisa de autorização (${r}) · Sem cor: livre.`
     : 'Escolhe uma altura para ver no mapa onde podes (verde) ou não (vermelho) voar sem autorização.';
 }
 $('#altchips').addEventListener('click', (ev) => {
