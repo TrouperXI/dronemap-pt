@@ -85,13 +85,7 @@ const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
 const greenFor = (z) => altSel >= 120 ? z.type === 'NO_RESTRICTION' : freeHeight(z) >= altSel;
 let altSel = null; // altura escolhida nos botões (null = todas as zonas)
 const flightH = () => altSel || 120;
-const activeZones = () => {
-  const H = flightH();
-  return zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value)).map((z) => {
-    const f = freeHeight(z);
-    return f != null && H > f && z.type === 'CONDITIONAL' ? { ...z, type: 'REQ_AUTHORIZATION' } : z;
-  });
-};
+const activeZones = () => zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value));
 const nationalNote = () => (zones.find(isNational) || {}).message || '';
 
 /* ---------- explicação em linguagem simples ---------- */
@@ -165,6 +159,9 @@ function verdictFor(inside, H = 120) {
     else if (z.type === 'REQ_AUTHORIZATION') lim = 0;
     if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
   }
+  const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
+    .filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
+    .map(({ z, lim }) => ({ ok: lim >= H, text: `${z.name} — ${z.type === 'PROHIBITED' ? 'proibido' : lim === 0 ? 'requer autorização' : `sem autorização só até ${lim} m`}` }));
   const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
   const notes = kinds.length ? kinds.join(' + ') : '';
   let cls, label, sub;
@@ -181,11 +178,11 @@ function verdictFor(inside, H = 120) {
     sub = 'Sem condições especiais';
   }
   if (H < GENERAL) {
-    if (h >= H) { cls = 'NONE'; label = 'Altura de voo'; sub = 'Permitido sem autorização'; return { cls, big: `${H} m`, label, sub, notes: '' }; }
+    if (h >= H) { cls = 'NONE'; label = 'Altura de voo'; sub = 'Permitido sem autorização'; return { cls, big: `${H} m`, label, sub, notes: '', lines }; }
     const proh = why.some((z) => z.type === 'PROHIBITED');
-    return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização a qualquer altura', notes: '' };
+    return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização', notes: '', lines };
   }
-  return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
+  return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, lines };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -249,7 +246,7 @@ function renderResult(lng, lat) {
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : v.sub ? `<p>${esc(v.sub)}</p>` : ''}</div></div>
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.lines.length ? `<ul class="why">${v.lines.map((l) => `<li class="${l.ok ? 'ok' : 'no'}">${l.ok ? ICONS.NONE : ICONS.PROHIBITED}<span>${esc(l.text)}</span></li>`).join('')}</ul>` : v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : v.sub ? `<p>${esc(v.sub)}</p>` : ''}</div></div>
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
 `;
