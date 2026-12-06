@@ -1,0 +1,6 @@
+# gerados / locais
+data/
+publish/
+public/zones.json
+public/meta.json
+node_modules/

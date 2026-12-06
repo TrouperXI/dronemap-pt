@@ -1,0 +1,339 @@
+'use strict';
+
+const initialHash = location.hash.slice(1); // lido já, antes de o mapa o reescrever
+
+/* ---------- utilitários ---------- */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pt = (a) => (Array.isArray(a) ? (a.find((x) => x.lang === 'PT') || a[0] || {}).text || '' : a || '');
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fmtDate = (ms) => new Date(ms).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+
+const TYPES = {
+  PROHIBITED:        { label: 'Proibido',            rank: 4, color: '#d62839' },
+  REQ_AUTHORIZATION: { label: 'Requer autorização',  rank: 3, color: '#f77f00' },
+  CONDITIONAL:       { label: 'Condicionado',        rank: 2, color: '#e9c46a' },
+  NO_RESTRICTION:    { label: 'Informativa',         rank: 1, color: '#8d99ae' },
+};
+const REASONS = { NATURE: 'Natureza', AIR_TRAFFIC: 'Tráfego aéreo', EMERGENCY: 'Emergência', SENSITIVE: 'Segurança', OTHER: 'Outro' };
+
+/* ---------- geometria ---------- */
+function circleRing([lon, lat], radius, n = 96) {
+  const R = 6371008.8, d = radius / R, p = (lat * Math.PI) / 180, l = (lon * Math.PI) / 180, ring = [];
+  for (let i = 0; i < n; i++) {
+    const t = (2 * Math.PI * i) / n;
+    const p2 = Math.asin(Math.sin(p) * Math.cos(d) + Math.cos(p) * Math.sin(d) * Math.cos(t));
+    const l2 = l + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p), Math.cos(d) - Math.sin(p) * Math.sin(p2));
+    ring.push([(l2 * 180) / Math.PI, (p2 * 180) / Math.PI]);
+  }
+  ring.push(ring[0]);
+  return ring;
+}
+function inRing(x, y, ring) {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+const inPoly = (x, y, poly) => inRing(x, y, poly[0]) && !poly.slice(1).some((h) => inRing(x, y, h));
+function distToPoly(lng, lat, poly) { // metros até à fronteira do polígono
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110574;
+  let best = Infinity;
+  for (const ring of poly) {
+    for (let i = 1; i < ring.length; i++) {
+      const ax = (ring[i - 1][0] - lng) * kx, ay = (ring[i - 1][1] - lat) * ky;
+      const dx = (ring[i][0] - lng) * kx - ax, dy = (ring[i][1] - lat) * ky - ay;
+      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return best;
+}
+
+/* ---------- dados ---------- */
+let zones = [];
+function buildZone(f) {
+  const p = f.properties, g = f.geometry || {};
+  let polys;
+  if (g.type === 'Polygon') polys = [g.coordinates];
+  else if (g.type === 'MultiPolygon') polys = g.coordinates;
+  else if (g.type === 'Point' && g.extent && g.extent.radius) polys = [[circleRing(g.coordinates, g.extent.radius)]];
+  else return null;
+  let w = 180, s = 90, e = -180, n = -90;
+  for (const poly of polys) for (const [x, y] of poly[0]) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  const ext = p.extendedProperties || {};
+  return {
+    id: p.identifier, name: pt(p.name), type: TYPES[p.type] ? p.type : 'NO_RESTRICTION',
+    reasons: (p.reason || []).map((r) => REASONS[r] || r), message: pt(p.message),
+    authority: (p.zoneAuthority || [])[0] || null, notam: ext.notam_inf || '', temporary: !!ext.notam_inf,
+    layer: g.layer || null, polys, bbox: [w, s, e, n],
+    periods: (p.limitedApplicability || []).map((a) => [Date.parse(a.startDateTime), Date.parse(a.endDateTime)]),
+  };
+}
+function activeOn(z, dayStr) {
+  if (!z.periods.length) return true;
+  const a = new Date(dayStr + 'T00:00:00').getTime(), b = a + 86400000;
+  return z.periods.some(([s, e]) => (isNaN(s) || s < b) && (isNaN(e) || e > a));
+}
+// Zona "Condições nacionais" (PT00003): cobre o país todo, é um aviso geral e não uma zona local.
+const isNational = (z) => z.bbox[2] - z.bbox[0] > 10;
+const activeZones = () => zones.filter((z) => !isNational(z) && activeOn(z, $('#day').value));
+const nationalNote = () => (zones.find(isNational) || {}).message || '';
+
+/* ---------- explicação em linguagem simples ---------- */
+function explain(z) {
+  const m = norm(z.message);
+  let r;
+  if ((r = m.match(/reserva \(no fly zone\).*contatar a (\w+)/)))
+    return `Reserva temporária de espaço aéreo (NOTAM): voos de UAS proibidos durante o período indicado. Para mais informação contacta ${r[1].toUpperCase()}.`;
+  if (/todos os voos proibidos na categoria aberta/.test(m))
+    return 'Na categoria aberta o voo é proibido aqui. Só com autorização expressa da ANAC (categoria específica) — contacta a ANAC (contacto abaixo).';
+  if (/todas as categorias.*autoriza.*aan/.test(m))
+    return 'Todos os voos, em qualquer categoria, precisam de autorização da AAN (Autoridade Aeronáutica Nacional).';
+  if (/ate a altura obstaculo raio ?75m\.? se acima autorizacao/.test(m)) {
+    const who = (z.message.match(/autoriza\S* (.+?)\.?$/i) || [, 'entidade indicada'])[1].replace(/Aerodromo/g, 'Aeródromo');
+    return `Sem autorização só podes voar até à altura do obstáculo natural ou artificial mais próximo, num raio de 75 m do drone, e sem sobrevoar a própria infraestrutura (pista/aeródromo/heliporto). Para voar mais alto, ou fora destas condições, precisas de autorização de: ${who}.`;
+  }
+  if ((r = m.match(/ate (\d+) ?m ?sfc ou obstaculo raio ?75m/)))
+    return `Sem autorização podes voar até ${r[1]} m acima do solo. Se houver, num raio de 75 m do drone, um obstáculo (natural ou artificial) mais alto que ${r[1]} m, podes subir até à altura desse obstáculo. Acima disso é preciso autorização da ANAC. O drone tem de indicar a altura de voo em tempo real; sem essa função não podes voar acima do obstáculo mais próximo num raio de 75 m. (Regra das áreas de proteção do aeródromo, aplicável durante o seu horário de funcionamento.)`;
+  if (/zona de protecao especial para aves/.test(m))
+    return 'Zona de Proteção Especial para aves: é proibido perturbar as aves. Mais informação junto do ICNF.';
+  if ((r = m.match(/consultar a pagina web d[oa] (.+?)\.?$/)))
+    return `As regras locais estão na página da entidade responsável (${r[1].toUpperCase()}) — consulta-a antes de voar.`;
+  if (/restricoes de acordo com as areas publicadas/.test(m))
+    return 'As restrições dependem da sub-área (proibida, área 1, 2 ou 3). Consulta as áreas publicadas para o teu ponto exato.';
+  if (/^carece de autoriza/.test(m))
+    return 'Requer autorização da entidade responsável, exceto em áreas fora dos regimes de proteção.';
+  if (/^interdito/.test(m)) return 'Voo interdito segundo o diploma indicado na mensagem oficial.';
+  return '';
+}
+const TYPE_SUMMARY = {
+  PROHIBITED: 'Voo proibido.',
+  REQ_AUTHORIZATION: 'Voar aqui requer autorização prévia da entidade indicada.',
+  CONDITIONAL: 'Permitido apenas cumprindo as condições indicadas.',
+  NO_RESTRICTION: 'Zona informativa (sem restrição ANAC específica) — consulta a entidade indicada.',
+};
+
+// Altura máxima (m) permitida sem autorização, quando a mensagem oficial a indica.
+function freeHeight(z) {
+  const r = norm(z.message).match(/ate (\d+) ?m ?sfc/);
+  return r ? Number(r[1]) : null;
+}
+
+/* ---------- análise de um ponto ---------- */
+function analyse(lng, lat) {
+  const inside = [], near = [], pad = 0.006;
+  for (const z of activeZones()) {
+    const [w, s, e, n] = z.bbox;
+    const k = pad / Math.cos((lat * Math.PI) / 180);
+    if (lng < w - k || lng > e + k || lat < s - pad || lat > n + pad) continue;
+    if (z.polys.some((poly) => inPoly(lng, lat, poly))) inside.push(z);
+    else {
+      const d = Math.min(...z.polys.map((poly) => distToPoly(lng, lat, poly)));
+      if (d <= 500) near.push({ z, d });
+    }
+  }
+  const byRank = (a, b) => TYPES[b.type].rank - TYPES[a.type].rank || a.name.localeCompare(b.name);
+  inside.sort(byRank);
+  near.sort((a, b) => a.d - b.d);
+  return { inside, near };
+}
+
+/* ---------- render do resultado ---------- */
+function verdictFor(inside) {
+  if (!inside.length) return { cls: 'NONE', title: 'Sem zona ANAC neste ponto', text: 'O mapa não indica restrições geográficas aqui. As regras gerais (120 m, à vista, registo…) continuam a aplicar-se, assim como restrições nacionais que o mapa não cobre.' };
+  const top = inside[0].type;
+  const titles = { PROHIBITED: 'Voo proibido neste ponto', REQ_AUTHORIZATION: 'Requer autorização', CONDITIONAL: 'Permitido com condições', NO_RESTRICTION: 'Zona informativa' };
+  const extra = inside.length > 1 ? ` Há ${inside.length} zonas sobrepostas — aplica-se o mais restritivo.` : '';
+  return { cls: top, title: titles[top], text: TYPE_SUMMARY[top] + extra };
+}
+function zoneCard(z) {
+  const t = TYPES[z.type], a = z.authority, L = z.layer;
+  const ex = explain(z);
+  const rows = [];
+  if (L) rows.push(['Altitude', `${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`]);
+  const per = z.periods[0];
+  if (z.temporary && per) rows.push(['Validade', `${fmtDate(per[0])} → ${fmtDate(per[1])}`]);
+  if (a) {
+    const name = [pt(a.name), pt(a.service)].filter(Boolean).join(' — ');
+    rows.push(['Entidade', esc(name)]);
+    if (a.email) rows.push(['Email', `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>`]);
+    if (a.phone) rows.push(['Telefone', `<a href="tel:+${esc(String(a.phone).replace(/\D/g, ''))}">+${esc(String(a.phone).replace(/\D/g, ''))}</a>`]);
+    if (a.siteURL) rows.push(['Site', `<a href="${esc(a.siteURL)}" target="_blank" rel="noopener">${esc(a.siteURL.replace(/^https?:\/\/(www\.)?/, ''))}</a>`]);
+  }
+  const rowsHtml = rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Altitude' || k === 'Validade' ? esc(v) : v}</dd>`).join('');
+  return `<article class="zone zone--${z.type}">
+    <h3>${esc(z.name)}</h3>
+    <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div>
+    ${freeHeight(z) ? `<p class="height"><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></p>` : ''}
+    ${ex ? `<p class="explain">${esc(ex)}</p>` : ''}
+    ${z.message ? `<p class="official">Mensagem oficial: <q>${esc(z.message)}</q></p>` : ''}
+    <dl class="meta">${rowsHtml}</dl>
+    ${z.notam ? `<details><summary>Texto do NOTAM</summary><pre>${esc(z.notam)}</pre></details>` : ''}
+  </article>`;
+}
+function renderResult(lng, lat) {
+  const { inside, near } = analyse(lng, lat);
+  const v = verdictFor(inside);
+  const nearHtml = near.length
+    ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
+    : '';
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls}"><h2>${esc(v.title)}</h2><p>${esc(v.text)}</p></div>
+    <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
+    ${inside.map(zoneCard).join('')}${nearHtml}
+    ${nationalNote() ? `<p class="hint"><strong>Condições nacionais (todo o país):</strong> ${esc(nationalNote())}</p>` : ''}`;
+}
+
+/* ---------- mapa ---------- */
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [-8.0, 39.6], zoom: 6,
+  style: {
+    version: 8,
+    sources: {
+      osm: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap' },
+      sat: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagem © Esri' },
+    },
+    layers: [
+      { id: 'osm', type: 'raster', source: 'osm' },
+      { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } },
+    ],
+  },
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
+let marker = null, mapReady = false;
+const colorExpr = ['match', ['get', 'type'], ...Object.entries(TYPES).flatMap(([k, v]) => [k, v.color]), '#8d99ae'];
+
+function zonesGeoJSON() {
+  const feats = [];
+  for (const z of activeZones().sort((a, b) => TYPES[a.type].rank - TYPES[b.type].rank))
+    for (const poly of z.polys) feats.push({ type: 'Feature', properties: { type: z.type }, geometry: { type: 'Polygon', coordinates: poly } });
+  return { type: 'FeatureCollection', features: feats };
+}
+function refreshZones() {
+  if (!mapReady) return;
+  map.getSource('zones').setData(zonesGeoJSON());
+  updateLegendCounts();
+  if (marker) { const p = marker.getLngLat(); renderResult(p.lng, p.lat); }
+}
+function applyFilter() {
+  const on = [...document.querySelectorAll('#legend input:checked')].map((i) => i.value);
+  for (const id of ['zones-fill', 'zones-line']) map.setFilter(id, ['in', ['get', 'type'], ['literal', on]]);
+}
+function setPoint(lng, lat, { fly = false } = {}) {
+  if (!marker) marker = new maplibregl.Marker({ color: '#0f4c81' });
+  marker.setLngLat([lng, lat]).addTo(map);
+  if (fly) map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 13) });
+  renderResult(lng, lat);
+  $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  syncHash();
+}
+function syncHash() {
+  const c = map.getCenter(), p = new URLSearchParams();
+  p.set('v', `${map.getZoom().toFixed(1)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`);
+  if (marker) { const m = marker.getLngLat(); p.set('p', `${m.lat.toFixed(5)},${m.lng.toFixed(5)}`); }
+  history.replaceState(null, '', '#' + p.toString());
+}
+map.on('moveend', syncHash);
+map.on('click', (e) => setPoint(e.lngLat.lng, e.lngLat.lat));
+
+/* ---------- legenda e controlos ---------- */
+function buildLegend() {
+  $('#legend').innerHTML = Object.entries(TYPES).sort((a, b) => b[1].rank - a[1].rank).map(([k, v]) =>
+    `<label><input type="checkbox" value="${k}" checked><i style="background:${v.color}55;border-color:${v.color}"></i>${v.label}<small data-count="${k}"></small></label>`).join('');
+  $('#legend').addEventListener('change', applyFilter);
+}
+function updateLegendCounts() {
+  const c = {};
+  for (const z of activeZones()) c[z.type] = (c[z.type] || 0) + 1;
+  document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = c[el.dataset.count] || 0; });
+}
+document.querySelectorAll('[data-base]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-base]').forEach((x) => x.classList.toggle('on', x === b));
+  map.setLayoutProperty('osm', 'visibility', b.dataset.base === 'osm' ? 'visible' : 'none');
+  map.setLayoutProperty('sat', 'visibility', b.dataset.base === 'sat' ? 'visible' : 'none');
+}));
+document.querySelectorAll('[data-bounds]').forEach((b) => b.addEventListener('click', () => {
+  const [w, s, e, n] = b.dataset.bounds.split(',').map(Number);
+  map.fitBounds([[w, s], [e, n]], { padding: 20 });
+}));
+$('#day').value = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD na hora local
+$('#day').addEventListener('change', () => { if ($('#day').value) refreshZones(); });
+
+/* ---------- pesquisa e localização ---------- */
+$('#search').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const q = $('#q').value.trim(), box = $('#suggest');
+  if (!q) return;
+  box.hidden = false; box.innerHTML = '<li class="hint" style="padding:6px 8px">A pesquisar…</li>';
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=pt&q=${encodeURIComponent(q)}`, { headers: { 'accept-language': 'pt' } });
+    const seen = new Set();
+    const res = (await r.json()).filter((x) => !seen.has(x.display_name) && seen.add(x.display_name));
+    if (!res.length) { box.innerHTML = '<li class="hint" style="padding:6px 8px">Sem resultados.</li>'; return; }
+    box.innerHTML = res.map((x, i) => `<li><button type="button" data-i="${i}">${esc(x.display_name)}</button></li>`).join('');
+    box.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const x = res[b.dataset.i]; box.hidden = true;
+      setPoint(parseFloat(x.lon), parseFloat(x.lat), { fly: true });
+    };
+  } catch { box.innerHTML = '<li class="hint" style="padding:6px 8px">Não foi possível pesquisar agora.</li>'; }
+});
+$('#locate').addEventListener('click', () => {
+  if (!navigator.geolocation) return alert('Este browser não suporta geolocalização.');
+  navigator.geolocation.getCurrentPosition(
+    (p) => setPoint(p.coords.longitude, p.coords.latitude, { fly: true }),
+    () => alert('Não foi possível obter a tua localização.'),
+    { enableHighAccuracy: true, timeout: 15000 });
+});
+
+/* ---------- arranque ---------- */
+// Dados: 1) servidor local (node server.js) com dados frescos; 2) alojamento estático (zones.json + meta.json
+// gerados pelo workflow). O service worker serve a última cópia se estiveres sem rede.
+async function loadData() {
+  try {
+    const r = await fetch('api/zones');
+    if (r.ok && (r.headers.get('content-type') || '').includes('json'))
+      return { data: await r.json(), when: r.headers.get('x-data-fetched-at'), src: r.headers.get('x-data-source') };
+  } catch { /* sem servidor local: usa os ficheiros estáticos */ }
+  const [zr, mr] = await Promise.all([fetch('zones.json'), fetch('meta.json').catch(() => null)]);
+  if (!zr.ok) throw new Error('dados indisponíveis');
+  const meta = mr && mr.ok ? await mr.json().catch(() => ({})) : {};
+  return { data: await zr.json(), when: meta.fetchedAt || null, src: 'static' };
+}
+
+buildLegend();
+map.on('load', async () => {
+  map.addSource('zones', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': colorExpr, 'fill-opacity': 0.28 } });
+  map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': colorExpr, 'line-width': 1.4 } });
+  mapReady = true;
+  const loading = $('#loading');
+  try {
+    const { data, when, src } = await loadData();
+    zones = data.features.map(buildZone).filter(Boolean);
+    $('#dataInfo').textContent = `${zones.length} zonas · dados ANAC de ${when ? new Date(when).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida'}${src === 'cache' ? ' (cópia local — ANAC inacessível)' : ''}`;
+    const ageDays = when ? (Date.now() - Date.parse(when)) / 864e5 : null;
+    if (ageDays === null || ageDays >= 3) {
+      const w = $('#stale'); w.hidden = false;
+      w.textContent = ageDays === null
+        ? 'Não consegui saber a idade destes dados. As zonas temporárias (NOTAM) mudam com frequência — confirma em dnt.anac.pt antes de voar.'
+        : `Atenção: estes dados têm ${Math.floor(ageDays)} dias. As zonas temporárias (NOTAM) mudam com frequência — confirma sempre em dnt.anac.pt antes de voar.`;
+    }
+    loading.hidden = true;
+    refreshZones();
+    // restaura vista/ponto a partir do link
+    const h = new URLSearchParams(initialHash);
+    if (h.get('v')) { const [z, la, lo] = h.get('v').split('/').map(Number); if ([z, la, lo].every(isFinite)) map.jumpTo({ center: [lo, la], zoom: z }); }
+    if (h.get('p')) { const [la, lo] = h.get('p').split(',').map(Number); if (isFinite(la) && isFinite(lo)) setPoint(lo, la); }
+  } catch (err) {
+    loading.classList.add('err');
+    loading.textContent = 'Não foi possível carregar as zonas: ' + err.message;
+  }
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
