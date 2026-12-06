@@ -29,8 +29,7 @@ A pasta `public/` é um site estático pronto a publicar: mapa de ruas, pesquisa
    git remote add origin https://github.com/<utilizador>/<repositorio>.git
    git push -u origin main
    ```
-3. No GitHub: **Actions → "Atualizar dados da ANAC e publicar" → Run workflow** (cria o ramo `gh-pages`); depois **Settings → Pages → Source: Deploy from a branch → `gh-pages` / `(root)`**. Se preferires, usa em vez disso **Actions → "Atualizar dados da ANAC e publicar" → Run workflow**.
-4. O endereço fica `https://<utilizador>.github.io/<repositorio>/`.
+3. No GitHub: **Actions → "Atualizar dados da ANAC e publicar" → Run workflow** (cria o ramo `gh-pages`); depois **Settings → Pages → Source: Deploy from a branch → `gh-pages` / `(root)`**.4. O endereço fica `https://<utilizador>.github.io/<repositorio>/`.
 5. No telemóvel: Android/Chrome → menu ⋮ → *Instalar aplicação*; iPhone/Safari → Partilhar → *Adicionar ao ecrã principal*.
 
 Notas:
