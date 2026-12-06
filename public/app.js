@@ -155,7 +155,7 @@ function verdictFor(inside) {
     if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
   }
   const notes = inside.filter((z) => z.type === 'CONDITIONAL' || (z.type === 'NO_RESTRICTION' && z.reasons.includes('Natureza'))).length
-    ? 'Esta zona tem condições: lê o cartão abaixo.' : '';
+    ? 'Atenção: esta zona tem condições (ver abaixo).' : '';
   let cls, label, sub;
   if (h === 0) {
     const proh = why.some((z) => z.type === 'PROHIBITED');
@@ -199,7 +199,6 @@ function zoneCard(z) {
   const ex = explain(z);
   const fact = (ic, label, val) => `<div class="fact">${ICONS[ic]}<div><small>${label}</small><b>${val}</b></div></div>`;
   const facts = [];
-  if (L) facts.push(fact('alt', 'A zona abrange', esc(`${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`)));
   const per = z.periods[0];
   if (z.temporary && per) facts.push(fact('cal', 'Validade', esc(`${fmtDate(per[0])} → ${fmtDate(per[1])}`)));
   const contacts = [];
@@ -215,15 +214,15 @@ function zoneCard(z) {
       <div><h3>${esc(z.name)}</h3>
       <div class="badges"><span class="badge badge--${z.type}">${t.label}</span>${z.reasons.map((r) => `<span class="badge">${esc(r)}</span>`).join('')}${z.temporary ? '<span class="badge badge--temp">Temporária · NOTAM</span>' : ''}</div></div>
     </header>
-    <p class="action">${esc(ACTION[z.type])}</p>
     ${freeHeight(z) ? `<p class="height">${ICONS.height}<span><strong>${freeHeight(z)} m</strong> altura máxima sem autorização<small>acima do solo · ou a altura de um obstáculo mais alto, num raio de 75 m · acima disso: autorização da ANAC</small></span></p>` : ''}
     ${ex ? `<p class="explain">${ICONS.book}<span>${esc(ex)}</span></p>` : ''}
+    ${z.type === 'REQ_AUTHORIZATION' || z.type === 'PROHIBITED' ? `<div class="authority">${ICONS.org}<div><small>Pedir autorização a</small><b>${esc(authName)}</b></div></div>${contacts.length ? `<div class="chips">${contacts.join('')}</div>` : ''}` : ''}
     ${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}
-    ${authName ? `<div class="authority">${ICONS.org}<div><small>Entidade a contactar</small><b>${esc(authName)}</b></div></div>` : ''}
-    ${contacts.length ? `<div class="chips">${contacts.join('')}</div>` : ''}
-    <details class="raw"><summary>${ICONS.doc}Texto oficial da ANAC</summary>
-      ${z.message ? `<p class="official"><q>${esc(z.message)}</q></p>` : ''}
-      <p class="official">Classificação: Restrição ${esc(z.type)}${z.reasons.length ? ` · Razão ${esc(z.reasons.join(', '))}` : ''}</p>
+    <details class="raw"><summary>${ICONS.doc}Mais detalhes</summary>
+      ${z.type !== 'REQ_AUTHORIZATION' && z.type !== 'PROHIBITED' && authName ? `<p class="official"><b>Entidade:</b> ${esc(authName)}</p><div class="chips">${contacts.join('')}</div>` : ''}
+      ${L ? `<p class="official"><b>A zona abrange:</b> ${esc(`${L.lower}–${L.upper} ${L.uom || 'm'} ${L.upperReference || ''}`)}</p>` : ''}
+      ${z.message ? `<p class="official"><b>Mensagem oficial:</b> <q>${esc(z.message)}</q></p>` : ''}
+      <p class="official"><b>Classificação:</b> Restrição ${esc(z.type)}${z.reasons.length ? ` · Razão ${esc(z.reasons.join(', '))}` : ''}</p>
       ${z.notam ? `<pre>${esc(z.notam)}</pre>` : ''}
     </details>
   </article>`;
@@ -234,10 +233,10 @@ function renderResult(lng, lat) {
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2><p>${esc(v.sub)}</p>${v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : ''}</div></div>
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : `<p>${esc(v.sub)}</p>`}</div></div>
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
-    ${nationalNote() ? `<p class="hint"><strong>Condições nacionais (todo o país):</strong> ${esc(nationalNote())}</p>` : ''}`;
+`;
 }
 
 /* ---------- mapa ---------- */
