@@ -155,7 +155,7 @@ function verdictFor(inside) {
     if (lim < h) { h = lim; why = [z]; } else if (lim === h && lim < GENERAL) why.push(z);
   }
   const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
-  const notes = kinds.length ? 'Tipo de zona: ' + kinds.join(' + ') : '';
+  const notes = kinds.length ? kinds.join(' + ') : '';
   let cls, label, sub;
   if (h === 0) {
     const proh = why.some((z) => z.type === 'PROHIBITED');
