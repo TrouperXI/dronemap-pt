@@ -167,7 +167,7 @@ function verdictFor(inside) {
     sub = 'Acima disto precisas de autorização. Vê a regra no cartão abaixo.';
   } else {
     cls = 'NONE'; label = 'Altura máxima';
-    sub = inside.length ? 'Nenhuma zona limita a altura. Limite geral da categoria aberta.' : 'Sem zona ANAC aqui. Limite geral da categoria aberta (à vista, registo…).';
+    sub = inside.length ? 'Nenhuma zona limita a altura.' : 'Sem zona ANAC aqui.';
   }
   return { cls, big: h === 0 ? 'NÃO' : `${h} m`, label, sub, notes, zero: h === 0 };
 }
