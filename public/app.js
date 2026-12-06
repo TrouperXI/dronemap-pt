@@ -161,7 +161,7 @@ function verdictFor(inside, H = 120) {
   }
   const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
     .filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
-    .map(({ z, lim }) => ({ ok: lim >= H, text: `${z.name} — ${z.type === 'PROHIBITED' ? 'proibido' : lim === 0 ? 'requer autorização' : `sem autorização só até ${lim} m`}` }));
+    .map(({ z, lim }) => ({ ok: lim >= H, lim, text: `${z.name}: ${z.type === 'PROHIBITED' ? 'proibido a qualquer altura' : lim === 0 ? 'autorização necessária a qualquer altura' : `livre até ${lim} m · acima disso, autorização`}` }));
   const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
   const notes = kinds.length ? kinds.join(' + ') : '';
   let cls, label, sub;
@@ -246,7 +246,7 @@ function renderResult(lng, lat) {
   const nearHtml = near.length
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[z.type].color}"></span>${esc(z.name)} — ${TYPES[z.type].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
-  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.lines.length ? `<ul class="why">${v.lines.map((l) => `<li class="${l.ok ? 'ok' : 'no'}">${l.ok ? ICONS.NONE : ICONS.PROHIBITED}<span>${esc(l.text)}</span></li>`).join('')}</ul>` : v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : v.sub ? `<p>${esc(v.sub)}</p>` : ''}</div></div>
+  $('#result').innerHTML = `<div class="verdict verdict--${v.cls} hbanner">${ICONS[v.cls]}<div><div class="hbanner__big">${esc(v.big)}</div><h2>${esc(v.label)}</h2>${v.lines.length ? `<ul class="why">${v.lines.map((l) => `<li class="${l.ok ? 'ok' : 'no'}">${l.ok ? ICONS.NONE : l.lim > 0 ? ICONS.CONDITIONAL : ICONS.PROHIBITED}<span>${esc(l.text)}</span></li>`).join('')}</ul>` : v.notes ? `<p class="hbanner__note">${ICONS.CONDITIONAL}${esc(v.notes)}</p>` : v.sub ? `<p>${esc(v.sub)}</p>` : ''}</div></div>
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
     ${inside.map(zoneCard).join('')}${nearHtml}
 `;
