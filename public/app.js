@@ -121,7 +121,7 @@ function explain(z) {
       : `As regras locais estão na página de ${who} — consulta-a antes de voar.`;
   }
   if (/restricoes de acordo com as areas publicadas/.test(m))
-    return 'As restrições dependem da sub-área (proibida, área 1, 2 ou 3). Consulta as áreas publicadas para o teu ponto exato.';
+    return 'Esta é a zona geral do aeródromo e não tem regras próprias. As regras estão nas zonas mais pequenas lá dentro (área proibida, área 1, 2 ou 3). Se o teu ponto estiver numa delas, ela aparece nesta lista.';
   if (/^carece de autoriza/.test(m))
     return 'Requer autorização da entidade responsável, exceto em áreas não abrangidas por regimes de proteção.';
   if (/^interdito/.test(m))
@@ -165,13 +165,15 @@ function analyse(lng, lat) {
 function notice(z) {
   const m = norm(z.message);
   if (/protecao especial para aves/.test(m)) return 'Proibido perturbar as aves';
-  if (/areas publicadas/.test(m)) return 'Restrições por sub-área: lê o cartão';
+  if (/areas publicadas/.test(m)) return 'Zona geral do aeródromo, sem regras próprias';
   if (/pagina web/.test(m)) return 'Regras locais: lê o cartão';
   return z.type === 'CONDITIONAL' ? 'Tem condições: lê o cartão' : 'Lê o cartão';
 }
+const isUmbrella = (z) => /areas publicadas/.test(norm(z.message));
 const hasException = (z) => /fora dos perimetros urbanos|exceto/.test(norm(z.message));
 // Aviso a mostrar no cabeçalho do cartão (zonas que não limitam a altura, ou proibições com exceções).
 function cardNotice(z) {
+  if (isUmbrella(z)) return '';
   if (z.type === 'NO_RESTRICTION' || (z.type === 'CONDITIONAL' && freeHeight(z) == null)) return notice(z);
   return hasException(z) ? 'Com exceções: lê o cartão' : '';
 }
@@ -195,7 +197,7 @@ function verdictFor(inside) {
   return {
     lines: decisive.slice(0, 2), more: Math.max(0, decisive.length - 2), ids: new Set(decisive.map((l) => l.z.id)),
     h, obstacle, proh: minLim === 0 && decisive.some((l) => l.z.type === 'PROHIBITED'),
-    check: !lines.length && notes.length > 0, kinds,
+    check: !lines.length && notes.length > 0, kinds, calm: notes.length > 0 && notes.every(isUmbrella),
   };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -273,7 +275,7 @@ function bannerHtml(v) {
   else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   const sub = v.lines.length
     ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
-    : v.check ? `<div class="strip__sub strip__warn">${ICONS.CONDITIONAL}<span>${esc(v.kinds.join(' · '))}</span></div>` : `<div class="strip__sub">Sem zonas neste ponto</div>`;
+    : v.check && v.calm ? `<div class="strip__sub">${esc(v.kinds.join(' · '))}</div>` : v.check ? `<div class="strip__sub strip__warn">${ICONS.CONDITIONAL}<span>${esc(v.kinds.join(' · '))}</span></div>` : `<div class="strip__sub">Sem zonas neste ponto</div>`;
   const who = v.h === 0 && !v.proh ? [...new Set(v.lines.map((l) => shortAuth(l.z)).filter(Boolean))].join(' / ') : '';
   const pill = who ? `<div class="strip__warn">${ICONS.CONDITIONAL}<span>${esc(who)}</span></div>` : '';
   return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}${pill}</div><div class="strip__alt">${right}</div></div>`;
