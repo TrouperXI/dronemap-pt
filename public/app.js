@@ -166,7 +166,7 @@ function verdictFor(inside, H = 120) {
   const obst = inside.filter((z) => z.type !== 'PROHIBITED' && freeHeight(z) == null && obstacleOnly(z));
   const lines = inside.map((z) => ({ z, lim: z.type === 'PROHIBITED' ? 0 : freeHeight(z) != null ? freeHeight(z) : obstacleOnly(z) ? 1 : z.type === 'REQ_AUTHORIZATION' ? 0 : GENERAL }))
     .filter((x) => x.lim < GENERAL).sort((a, b) => a.lim - b.lim)
-    .map(({ z, lim }) => ({ ok: lim >= H, lim, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
+    .map(({ z, lim }) => ({ ok: lim >= H, lim, z, text: z.type === 'PROHIBITED' || lim === 0 ? z.name : lim === 1 ? `${z.name} · acima do obstáculo, autorização` : `${z.name} · acima de ${lim} m, autorização` }));
   const kinds = [...new Set(inside.map((z) => `${TYPES[z.type].label}${z.reasons.length ? ' · ' + z.reasons.join(', ') : ''}`))];
   const notes = kinds.length ? kinds.join(' + ') : '';
   let cls, label, sub;
@@ -184,12 +184,16 @@ function verdictFor(inside, H = 120) {
     cls = 'NONE'; label = 'Altura máxima';
     sub = 'Sem condições especiais';
   }
+  const minLim = lines.length ? lines[0].lim : null;
+  const decisive = lines.filter((l) => l.lim === minLim);
+  const ids = new Set(decisive.map((l) => l.z.id));
+  const shown = decisive.slice(0, 2), more = decisive.length - shown.length;
   if (H < GENERAL) {
     if (h >= H) { cls = 'NONE'; label = 'Altura de voo'; sub = 'Permitido sem autorização'; return { cls, big: `${H} m`, label, sub, notes: '', lines }; }
     const proh = why.some((z) => z.type === 'PROHIBITED');
     return { cls: proh ? 'PROHIBITED' : 'REQ_AUTHORIZATION', big: 'NÃO', label: `A ${H} m`, sub: proh ? 'Voo proibido a qualquer altura' : h > 0 ? `Sem autorização só até ${h} m` : 'Precisa de autorização', notes: '', lines };
   }
-  return { cls, big: h === 0 ? 'NÃO' : obst.length && h >= GENERAL ? 'Obstáculo' : `${h} m`, label, sub, notes, lines, h, obstacle: obst.length > 0 && h >= GENERAL, proh: h === 0 && why.some((z) => z.type === 'PROHIBITED'), kinds };
+  return { cls, big: h === 0 ? 'NÃO' : obst.length && h >= GENERAL ? 'Obstáculo' : `${h} m`, label, sub, notes, lines: shown, more, ids, h, obstacle: obst.length > 0 && h >= GENERAL, proh: h === 0 && why.some((z) => z.type === 'PROHIBITED'), kinds };
 }
 const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -251,13 +255,19 @@ function zoneCard(z) {
 function bannerHtml(v) {
   let cls, title, right;
   if (v.h === 0) { cls = 'red'; title = v.proh ? 'Voo proibido' : 'Autorização necessária'; right = '<b>0 m</b>'; }
-  else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = '<small>obstáculo num raio de</small><b>75 m</b>'; }
+  else if (v.obstacle) { cls = 'amber stripe'; title = 'Só até à altura do obstáculo'; right = v.h < 120 ? `<small>máximo</small><b>${v.h} m</b>` : '<small>obstáculo num raio de</small><b>75 m</b>'; }
   else if (v.h < 120) { cls = 'amber'; title = `Livre até ${v.h} m`; right = `<b>${v.h} m</b>`; }
   else { cls = 'green'; title = 'Livre até 120 m'; right = '<b>120 m</b>'; }
   const sub = v.lines.length
-    ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul>`
+    ? `<ul class="why">${v.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}${v.more > 0 ? `<li>+ ${v.more} zona${v.more > 1 ? 's' : ''}</li>` : ''}</ul>`
     : `<div class="strip__sub">${esc(v.kinds.length ? v.kinds.join(' + ') : 'Sem condições especiais')}</div>`;
   return `<div class="strip strip--${cls}"><div class="strip__txt"><div class="strip__title">${esc(title)}</div>${sub}</div><div class="strip__alt">${right}</div></div>`;
+}
+function cardsHtml(inside, v) {
+  const main = inside.filter((z) => v.ids.has(z.id));
+  if (!main.length) return inside.map(zoneCard).join('');
+  const rest = inside.filter((z) => !v.ids.has(z.id));
+  return main.map(zoneCard).join('') + (rest.length ? `<details class="others"><summary>Outras ${rest.length} zona${rest.length > 1 ? 's' : ''} neste ponto</summary>${rest.map(zoneCard).join('')}</details>` : '');
 }
 function renderResult(lng, lat) {
   const { inside, near } = analyse(lng, lat);
@@ -267,7 +277,7 @@ function renderResult(lng, lat) {
     : '';
   $('#result').innerHTML = `${bannerHtml(v)}
     <p class="coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
-    ${inside.map(zoneCard).join('')}${nearHtml}
+    ${cardsHtml(inside, v)}${nearHtml}
 `;
 }
 

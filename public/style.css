@@ -191,3 +191,6 @@ section.altbar { display: block; }
 .strip__alt b { display: block; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
 .strip__alt small { display: block; font-size: .68rem; font-weight: 600; max-width: 6.5em; margin-left: auto; margin-bottom: 3px; line-height: 1.15; opacity: .9; }
 .strip--stripe .strip__alt b { font-size: 2.3rem; }
+
+.others { margin-top: 10px; }
+.others > summary { cursor: pointer; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: .86rem; font-weight: 600; color: var(--muted); }
