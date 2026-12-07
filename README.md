@@ -47,7 +47,7 @@ Notas:
 
 ## Privacidade
 
-O servidor só escuta em `127.0.0.1`. A pesquisa de moradas envia o texto escrito ao Nominatim (OpenStreetMap) e o mapa carrega mosaicos do OpenStreetMap/Esri.
+O servidor só escuta em `127.0.0.1`. A pesquisa de moradas envia o texto escrito ao Nominatim (OpenStreetMap) e o mapa carrega mosaicos do OpenStreetMap/Esri. Ao abrir "Locais para voar aqui perto", as coordenadas do ponto são enviadas à Wikipédia.
 
 ## Aviso
 

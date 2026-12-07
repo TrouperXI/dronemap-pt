@@ -297,7 +297,65 @@ function renderResult(lng, lat) {
   $('#result').innerHTML = `${bannerHtml(v)}
     <p class="coords"><span>${lat.toFixed(5)}, ${lng.toFixed(5)}</span> <a class="sv" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.route}Google Maps</a> <a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.street}Street View</a></p>
     ${cardsHtml(inside, v)}${nearHtml}
+    <details class="places"><summary>${ICONS.focus}Locais para voar aqui perto</summary><div></div></details>
 `;
+  const places = $('#result .places');
+  places.addEventListener('toggle', () => {
+    const box = places.querySelector('div');
+    if (places.open && !box.dataset.done) { box.dataset.done = '1'; loadPlaces(box, lng, lat); }
+  });
+}
+
+/* ---------- locais perto onde se pode voar ---------- */
+const PLACE_RADIUS = 10000; // m (máximo da pesquisa geográfica da Wikipédia)
+// Só locais ao ar livre que vale a pena filmar (pelo nome do artigo).
+const SCENIC = /^(praia|cabo|ponta|forte|fortaleza|fortim|castelo|castro|torre|farol|miradouro|serra|monte|barragem|albufeira|lagoa|ponte|aqueduto|cascata|cascatas|fisgas|fraga|penedo|pedra|ilha|ilheu|foz|salinas|dunas|passadicos|moinho|moinhos|ruinas|ermida|santuario|convento|mosteiro|anta|dolmen|menir|cromeleque)\b/;
+const TOWN = /^(antiga )?(freguesia|uniao de freguesias|municipio|concelho|vila|cidade|localidade|aldeia|povoacao|distrito)\b/;
+// Devolve a altura livre (m) se der para levantar voo sem pedir nada nem ter condições para ler; senão null.
+function takeoffHeight(lng, lat) {
+  if (!inPortugal({ lat, lng })) return null;
+  const { inside, near } = analyse(lng, lat);
+  const v = verdictFor(inside);
+  if (v.h === 0 || v.obstacle || inside.some((z) => !isUmbrella(z) && cardNotice(z))) return null;
+  // margem de erro: nada de zonas fechadas a menos de 100 m
+  if (near.some(({ z, d }) => d <= 100 && (zoneLimit(z) === 0 || obstacleOnly(z)))) return null;
+  return v.h;
+}
+// A Wikipédia responde por vezes "pesquisa demasiado ocupada": tenta até 3 vezes.
+async function wiki(params, tries = 3) {
+  try {
+    const r = await fetch(`https://pt.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...params })}`);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (j.error) throw new Error(j.error.code);
+    return j.query || {};
+  } catch (err) {
+    if (tries <= 1) throw err;
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return wiki(params, tries - 1);
+  }
+}
+async function loadPlaces(box, lng, lat) {
+  const msg = (t) => { box.innerHTML = `<p class="hint">${t}</p>`; };
+  msg('A procurar…');
+  try {
+    const found = (await wiki({ list: 'geosearch', gscoord: `${lat.toFixed(5)}|${lng.toFixed(5)}`, gsradius: PLACE_RADIUS, gslimit: 500 })).geosearch || [];
+    const candidates = found.filter((p) => SCENIC.test(norm(p.title)))
+      .map((p) => ({ ...p, h: takeoffHeight(p.lon, p.lat) })).filter((p) => p.h != null)
+      .sort((a, b) => a.dist - b.dist).slice(0, 40);
+    const pages = candidates.length ? (await wiki({ prop: 'description|pageimages', piprop: 'thumbnail', pithumbsize: 160, pilimit: 50, pageids: candidates.map((p) => p.pageid).join('|') })).pages || {} : {};
+    // fora as freguesias, vilas e municípios (nomes como "Albufeira" ou "Ponte de Lima" não são um local para filmar)
+    const list = candidates.filter((p) => !TOWN.test(norm((pages[p.pageid] || {}).description || ''))).slice(0, 8);
+    if (!list.length) return msg('Não encontrei locais num raio de 10 km onde possas levantar voo sem autorização.');
+    box.innerHTML = `<ul>${list.map((p, i) => {
+      const img = pages[p.pageid] && pages[p.pageid].thumbnail;
+      return `<li><button type="button" class="place" data-i="${i}">${img ? `<img src="${esc(img.source)}" alt="" loading="lazy">` : `<span class="place__noimg">${ICONS.focus}</span>`}<span class="place__txt"><b>${esc(p.title)}</b><small>a ${fmtDist(p.dist)}</small></span><span class="place__h place__h--${p.h < 120 ? 'low' : 'ok'}">${p.h} m</span></button><a class="place__yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent('drone ' + p.title)}" target="_blank" rel="noopener">Vídeos</a></li>`;
+    }).join('')}</ul><p class="hint">Sem autorização da ANAC necessária, segundo o mapa. No local, confirma que não há pessoas, instalações militares ou proibição de acesso.</p>`;
+    box.onclick = (e) => {
+      const b = e.target.closest('.place'); if (!b) return;
+      const p = list[b.dataset.i]; setPoint(p.lon, p.lat, { fly: true });
+    };
+  } catch { msg('Não foi possível procurar agora. Fecha e volta a abrir.'); box.dataset.done = ''; }
 }
 
 /* ---------- mapa ---------- */

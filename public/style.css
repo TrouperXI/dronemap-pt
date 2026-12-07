@@ -234,3 +234,19 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 
 .strip__alt .ico { width: 40px; height: 40px; display: block; margin: 0 0 3px auto; }
 .strip__alt .ico + small { max-width: 5.5em; }
+
+/* Locais para voar perto */
+.places { margin-top: 12px; border: 1px solid #d5dde8; border-radius: 12px; padding: 0 12px; }
+.places > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; font-weight: 700; cursor: pointer; }
+.places > summary .ico { width: 18px; height: 18px; }
+.places ul { list-style: none; margin: 0; padding: 0; }
+.places li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #e5eaf1; }
+.place { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.place img, .place__noimg { width: 52px; height: 52px; flex: none; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: #e6eefb; color: #0f3d73; }
+.place__noimg .ico { width: 22px; height: 22px; }
+.place__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: .85rem; }
+.place__txt small { color: var(--muted); }
+.place__h { flex: none; padding: 4px 8px; border-radius: 99px; color: #fff; font-weight: 800; font-size: .8rem; }
+.place__h--ok { background: #1f8a4c; }
+.place__h--low { background: #d9a400; }
+.place__yt { flex: none; font-size: .78rem; font-weight: 700; color: #0f3d73; padding: 8px 2px; }
