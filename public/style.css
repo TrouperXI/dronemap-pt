@@ -250,3 +250,8 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 .place__h--ok { background: #1f8a4c; }
 .place__h--low { background: #d9a400; }
 .place__yt { flex: none; font-size: .78rem; font-weight: 700; color: #0f3d73; padding: 8px 2px; }
+.places { margin: 10px 0 12px; border: 2px solid #0f4c81; background: #fff; }
+.places > summary { color: #fff; background: #0f4c81; margin: 0 -12px; padding: 0 12px; list-style: none; }
+.places > summary::-webkit-details-marker { display: none; }
+.places > summary::after { content: '▾'; margin-left: auto; font-size: 1.1rem; }
+.places[open] > summary::after { content: '▴'; }

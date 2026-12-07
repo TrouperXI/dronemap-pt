@@ -296,8 +296,8 @@ function renderResult(lng, lat) {
     : '';
   $('#result').innerHTML = `${bannerHtml(v)}
     <p class="coords"><span>${lat.toFixed(5)}, ${lng.toFixed(5)}</span> <a class="sv" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.route}Google Maps</a> <a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.street}Street View</a></p>
-    ${cardsHtml(inside, v)}${nearHtml}
     <details class="places"><summary>${ICONS.focus}Locais para voar aqui perto</summary><div></div></details>
+    ${cardsHtml(inside, v)}${nearHtml}
 `;
   const places = $('#result .places');
   places.addEventListener('toggle', () => {
