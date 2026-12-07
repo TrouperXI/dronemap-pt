@@ -400,10 +400,56 @@ $('#altchips').addEventListener('click', (ev) => {
 $('#day').addEventListener('change', () => { if ($('#day').value) refreshZones(); });
 
 /* ---------- pesquisa e localização ---------- */
+// Coordenadas coladas do Google Maps: 36°58'54.1"N 7°57'23.0"W, 36.98169, -7.95639 e variantes.
+// Devolve null se o texto não for um par de coordenadas (segue então para a pesquisa de moradas).
+function parseCoords(text) {
+  const s = text.toUpperCase()
+    .replace(/[​-‏‪-‮⁦-⁩]/g, '') // marcas invisíveis de copiar/colar
+    .replace(/[º˚]/g, '°').replace(/[′’‘´`]/g, "'").replace(/''/g, '"').replace(/[″”“]/g, '"')
+    .replace(/−/g, '-').replace(/^[\s(]+|[\s).]+$/g, '');
+  const N = '(\\d{1,2}(?:[.,]\\d+)?)';
+  const VAL = `(-?\\d{1,3}(?:[.,]\\d+)?)\\s*(?:°\\s*(?:${N}\\s*'\\s*(?:${N}\\s*"\\s*)?)?)?`;
+  const H = '([NSEWOL])';
+  const value = (d, m, sec) => {
+    const num = (x) => (x ? Number(x.replace(',', '.')) : 0);
+    if (num(m) >= 60 || num(sec) >= 60) return NaN;
+    return (d.startsWith('-') ? -1 : 1) * (Math.abs(num(d)) + num(m) / 60 + num(sec) / 3600);
+  };
+  let a, b, ha, hb, m;
+  if ((m = s.match(new RegExp(`^${VAL}${H}[\\s,;]*${VAL}${H}$`)))) {
+    a = value(m[1], m[2], m[3]); ha = m[4]; b = value(m[5], m[6], m[7]); hb = m[8];
+  } else if ((m = s.match(new RegExp(`^${H}\\s*${VAL}[\\s,;]*${H}\\s*${VAL}$`)))) {
+    ha = m[1]; a = value(m[2], m[3], m[4]); hb = m[5]; b = value(m[6], m[7], m[8]);
+  } else if ((m = s.match(new RegExp(`^${VAL}(?:\\s*[,;]\\s*|\\s+)${VAL}$`)))) {
+    // sem letras: exige casas decimais ou graus, para não confundir com números de uma morada
+    const precise = (d) => /[.,]\d/.test(d);
+    if (!(precise(m[1]) || m[2]) || !(precise(m[4]) || m[5])) return null;
+    a = value(m[1], m[2], m[3]); b = value(m[4], m[5], m[6]);
+  } else return null;
+  if (ha) {
+    const isLat = (h) => h === 'N' || h === 'S';
+    if (isLat(ha) === isLat(hb)) return null;
+    const sign = (h) => (h === 'S' || h === 'W' || h === 'O' ? -1 : 1);
+    a = sign(ha) * Math.abs(a); b = sign(hb) * Math.abs(b);
+    if (!isLat(ha)) [a, b] = [b, a];
+  }
+  return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? { lat: a, lng: b } : null;
+}
+// Caixas aproximadas: Continente, Açores, Madeira (com Porto Santo e Selvagens)
+const inPortugal = ({ lat, lng }) => [[-10, 36.5, -6.1, 42.2], [-31.4, 36.8, -24.9, 39.8], [-17.4, 29.9, -15.8, 33.2]]
+  .some(([w, s, e, n]) => lng >= w && lng <= e && lat >= s && lat <= n);
+
 $('#search').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const q = $('#q').value.trim(), box = $('#suggest');
   if (!q) return;
+  const c = parseCoords(q);
+  if (c) {
+    if (!inPortugal(c)) { box.hidden = false; box.innerHTML = '<li class="hint" style="padding:6px 8px">Essas coordenadas ficam fora de Portugal.</li>'; return; }
+    box.hidden = true; $('#q').blur();
+    setPoint(c.lng, c.lat, { fly: true });
+    return;
+  }
   box.hidden = false; box.innerHTML = '<li class="hint" style="padding:6px 8px">A pesquisar…</li>';
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=pt&q=${encodeURIComponent(q)}`, { headers: { 'accept-language': 'pt' } });
