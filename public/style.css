@@ -255,3 +255,10 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 .places > summary::-webkit-details-marker { display: none; }
 .places > summary::after { content: '▾'; margin-left: auto; font-size: 1.1rem; }
 .places[open] > summary::after { content: '▴'; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; }
+.kind { border: 1px solid #c8d3e2; background: #fff; color: #0f3d73; border-radius: 99px; padding: 6px 10px; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.kind.on { background: #0f4c81; border-color: #0f4c81; color: #fff; }
+.kind small { opacity: .7; font-weight: 400; }
+.place__pic { width: 52px; height: 52px; flex: none; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: #e6eefb; font-size: 1.5rem; }
+.place__pic img { width: 52px; height: 52px; }
+.more { display: block; width: 100%; margin: 4px 0; padding: 10px; border: 0; border-radius: 8px; background: #e6eefb; color: #0f3d73; font: inherit; font-weight: 700; cursor: pointer; }

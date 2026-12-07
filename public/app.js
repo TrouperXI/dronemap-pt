@@ -307,13 +307,24 @@ function renderResult(lng, lat) {
 }
 
 /* ---------- locais perto onde se pode voar ---------- */
-const PLACE_RADIUS = 10000; // m (máximo da pesquisa geográfica da Wikipédia)
-// Só locais ao ar livre que vale a pena filmar (pelo nome do artigo).
-const SCENIC = /^(praia|cabo|ponta|forte|fortaleza|fortim|castelo|castro|torre|farol|miradouro|serra|monte|barragem|albufeira|lagoa|ponte|aqueduto|cascata|cascatas|fisgas|fraga|penedo|pedra|ilha|ilheu|foz|salinas|dunas|passadicos|moinho|moinhos|ruinas|ermida|santuario|convento|mosteiro|anta|dolmen|menir|cromeleque)\b/;
-const TOWN = /^(antiga )?(freguesia|uniao de freguesias|municipio|concelho|vila|cidade|localidade|aldeia|povoacao|distrito)\b/;
+const PLACE_RADIUS = 20000; // m
+const PLACE_PAGE = 10;
+// Códigos gerados por scripts/update-places.mjs (dados do OpenStreetMap)
+const PLACE_KINDS = {
+  praia: ['🏖️', 'Praia'], miradouro: ['🔭', 'Miradouro'], castelo: ['🏰', 'Castelo ou forte'], cascata: ['💧', 'Cascata'],
+  natureza: ['⛰️', 'Serra e costa'], barragem: ['🌊', 'Barragem'], farol: ['🗼', 'Farol'], moinho: ['🌾', 'Moinho'], ruinas: ['🏛️', 'Património'],
+};
+let placesData = null;
+async function allPlaces() {
+  if (!placesData) {
+    const r = await fetch('places.json');
+    if (!r.ok) throw new Error(r.status);
+    placesData = (await r.json()).places;
+  }
+  return placesData;
+}
 // Devolve a altura livre (m) se der para levantar voo sem pedir nada nem ter condições para ler; senão null.
 function takeoffHeight(lng, lat) {
-  if (!inPortugal({ lat, lng })) return null;
   const { inside, near } = analyse(lng, lat);
   const v = verdictFor(inside);
   if (v.h === 0 || v.obstacle || inside.some((z) => !isUmbrella(z) && cardNotice(z))) return null;
@@ -321,41 +332,60 @@ function takeoffHeight(lng, lat) {
   if (near.some(({ z, d }) => d <= 100 && (zoneLimit(z) === 0 || obstacleOnly(z)))) return null;
   return v.h;
 }
-// A Wikipédia responde por vezes "pesquisa demasiado ocupada": tenta até 3 vezes.
-async function wiki(params, tries = 3) {
-  try {
-    const r = await fetch(`https://pt.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...params })}`);
-    if (!r.ok) throw new Error(r.status);
-    const j = await r.json();
-    if (j.error) throw new Error(j.error.code);
-    return j.query || {};
-  } catch (err) {
-    if (tries <= 1) throw err;
-    await new Promise((ok) => setTimeout(ok, 1500));
-    return wiki(params, tries - 1);
+async function flyablePlaces(lng, lat) {
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
+  return (await allPlaces())
+    .map(([name, la, lo, kind]) => ({ name, lat: la, lon: lo, kind, dist: Math.hypot((lo - lng) * kx, (la - lat) * ky) }))
+    .filter((p) => p.dist <= PLACE_RADIUS && PLACE_KINDS[p.kind])
+    .sort((a, b) => a.dist - b.dist)
+    .map((p) => ({ ...p, h: takeoffHeight(p.lon, p.lat) })).filter((p) => p.h != null);
+}
+// Foto do local (Wikimedia Commons): tirada perto E com o nome do local no título, para não mostrar outra coisa.
+// Sem foto, fica o ícone do tipo.
+const GENERIC = new Set('praia miradouro castelo forte fortim cascata barragem farol moinho moinhos serra monte cabo ponta santa santo nossa senhora ruinas fluvial torre convento mosteiro quinta fonte'.split(' '));
+const photoCache = new Map();
+function placePhoto(p) {
+  const words = norm(p.name).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !GENERIC.has(w));
+  if (!words.length) return Promise.resolve(null);
+  const key = `${p.lat},${p.lon}`;
+  if (!photoCache.has(key)) {
+    const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'geosearch', ggsnamespace: 6, ggscoord: `${p.lat}|${p.lon}`, ggsradius: 500, ggslimit: 50, prop: 'imageinfo', iiprop: 'url', iiurlwidth: 160 });
+    photoCache.set(key, fetch(`https://commons.wikimedia.org/w/api.php?${q}`).then((r) => r.json()).then((j) => {
+      const hit = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).find((x) => /\.jpe?g$/i.test(x.title) && words.every((w) => norm(x.title).includes(w)));
+      return (hit && hit.imageinfo && hit.imageinfo[0].thumburl) || null;
+    }).catch(() => { photoCache.delete(key); return null; }));
   }
+  return photoCache.get(key);
 }
 async function loadPlaces(box, lng, lat) {
   const msg = (t) => { box.innerHTML = `<p class="hint">${t}</p>`; };
   msg('A procurar…');
-  try {
-    const found = (await wiki({ list: 'geosearch', gscoord: `${lat.toFixed(5)}|${lng.toFixed(5)}`, gsradius: PLACE_RADIUS, gslimit: 500 })).geosearch || [];
-    const candidates = found.filter((p) => SCENIC.test(norm(p.title)))
-      .map((p) => ({ ...p, h: takeoffHeight(p.lon, p.lat) })).filter((p) => p.h != null)
-      .sort((a, b) => a.dist - b.dist).slice(0, 40);
-    const pages = candidates.length ? (await wiki({ prop: 'description|pageimages', piprop: 'thumbnail', pithumbsize: 160, pilimit: 50, pageids: candidates.map((p) => p.pageid).join('|') })).pages || {} : {};
-    // fora as freguesias, vilas e municípios (nomes como "Albufeira" ou "Ponte de Lima" não são um local para filmar)
-    const list = candidates.filter((p) => !TOWN.test(norm((pages[p.pageid] || {}).description || ''))).slice(0, 8);
-    if (!list.length) return msg('Não encontrei locais num raio de 10 km onde possas levantar voo sem autorização.');
-    box.innerHTML = `<ul>${list.map((p, i) => {
-      const img = pages[p.pageid] && pages[p.pageid].thumbnail;
-      return `<li><button type="button" class="place" data-i="${i}">${img ? `<img src="${esc(img.source)}" alt="" loading="lazy">` : `<span class="place__noimg">${ICONS.focus}</span>`}<span class="place__txt"><b>${esc(p.title)}</b><small>a ${fmtDist(p.dist)}</small></span><span class="place__h place__h--${p.h < 120 ? 'low' : 'ok'}">${p.h} m</span></button><a class="place__yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent('drone ' + p.title)}" target="_blank" rel="noopener">Vídeos</a></li>`;
-    }).join('')}</ul><p class="hint">Sem autorização da ANAC necessária, segundo o mapa. No local, confirma que não há pessoas, instalações militares ou proibição de acesso.</p>`;
-    box.onclick = (e) => {
-      const b = e.target.closest('.place'); if (!b) return;
-      const p = list[b.dataset.i]; setPoint(p.lon, p.lat, { fly: true });
-    };
-  } catch { msg('Não foi possível procurar agora. Fecha e volta a abrir.'); box.dataset.done = ''; }
+  let found;
+  try { found = await flyablePlaces(lng, lat); } catch { box.dataset.done = ''; return msg('Não foi possível carregar a lista. Fecha e volta a abrir.'); }
+  if (!found.length) return msg('Não encontrei locais num raio de 20 km onde possas levantar voo sem autorização.');
+  let kind = '', shown = PLACE_PAGE, list = [];
+  const label = (p) => p.name || PLACE_KINDS[p.kind][1];
+  const render = () => {
+    const all = kind ? found.filter((p) => p.kind === kind) : found;
+    list = all.slice(0, shown);
+    const chip = (k, text, n) => `<button type="button" class="kind${k === kind ? ' on' : ''}" data-kind="${k}">${text} <small>${n}</small></button>`;
+    box.innerHTML = `<div class="kinds">${chip('', 'Tudo', found.length)}${Object.entries(PLACE_KINDS).map(([k, [icon, name]]) => {
+      const n = found.filter((p) => p.kind === k).length;
+      return n ? chip(k, `${icon} ${name}`, n) : '';
+    }).join('')}</div><ul>${list.map((p, i) => `<li><button type="button" class="place" data-i="${i}"><span class="place__pic" title="${PLACE_KINDS[p.kind][1]}">${PLACE_KINDS[p.kind][0]}</span><span class="place__txt"><b>${esc(label(p))}</b><small>${PLACE_KINDS[p.kind][0]} a ${fmtDist(p.dist)}</small></span><span class="place__h place__h--${p.h < 120 ? 'low' : 'ok'}">${p.h} m</span></button>${p.name ? `<a class="place__yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent('drone ' + p.name)}" target="_blank" rel="noopener">Vídeos</a>` : ''}</li>`).join('')}</ul>${all.length > list.length ? '<button type="button" class="more">Ver mais</button>' : ''}<p class="hint">Sem autorização da ANAC necessária, segundo o mapa. No local, confirma que não há pessoas, instalações militares ou proibição de acesso.</p>`;
+    const pics = box.querySelectorAll('.place__pic');
+    list.forEach((p, i) => placePhoto(p).then((src) => {
+      if (src && pics[i].isConnected) pics[i].innerHTML = `<img src="${esc(src)}" alt="" loading="lazy">`;
+    }));
+  };
+  render();
+  box.onclick = (e) => {
+    const k = e.target.closest('.kind');
+    if (k) { kind = k.dataset.kind; shown = PLACE_PAGE; return render(); }
+    if (e.target.closest('.more')) { shown += PLACE_PAGE; return render(); }
+    const b = e.target.closest('.place'); if (!b) return;
+    const p = list[b.dataset.i]; setPoint(p.lon, p.lat, { fly: true });
+  };
 }
 
 /* ---------- mapa ---------- */

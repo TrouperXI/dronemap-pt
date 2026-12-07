@@ -25,6 +25,8 @@ jobs:
       # Se a ANAC estiver inacessível este passo falha e o site anterior continua online
       # (a app avisa quando os dados têm 3 ou mais dias).
       - run: node scripts/update-data.mjs
+      - name: Locais interessantes (OpenStreetMap)
+        run: node scripts/update-places.mjs
       # Publica a pasta public/ no ramo gh-pages (Settings → Pages → Deploy from a branch → gh-pages).
       - name: Publicar no ramo gh-pages
         run: |

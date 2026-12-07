@@ -37,6 +37,7 @@ Notas:
 - Sem rede, a app abre com a última cópia dos dados (o mapa de ruas precisa de rede).
 - Os mosaicos do OpenStreetMap são gratuitos para uso pessoal e leve; para muito tráfego é preciso outro fornecedor (a política do OSM não permite uso intensivo).
 - A pesquisa de moradas (Nominatim) envia o texto escrito ao OpenStreetMap; o GPS só é lido no teu aparelho.
+- Locais para voar: `node scripts/update-places.mjs --force` (a publicação renova a lista de 7 em 7 dias).
 - Ícones: `python scripts/make_icons.py`. Dados locais para testar o modo estático: `node scripts/update-data.mjs`.
 
 ## Como funciona
@@ -47,7 +48,7 @@ Notas:
 
 ## Privacidade
 
-O servidor só escuta em `127.0.0.1`. A pesquisa de moradas envia o texto escrito ao Nominatim (OpenStreetMap) e o mapa carrega mosaicos do OpenStreetMap/Esri. Ao abrir "Locais para voar aqui perto", as coordenadas do ponto são enviadas à Wikipédia.
+O servidor só escuta em `127.0.0.1`. A pesquisa de moradas envia o texto escrito ao Nominatim (OpenStreetMap) e o mapa carrega mosaicos do OpenStreetMap/Esri. A lista de "Locais para voar aqui perto" (OpenStreetMap) vem com a app; para as fotos, as coordenadas de cada local mostrado são enviadas ao Wikimedia Commons.
 
 ## Aviso
 
