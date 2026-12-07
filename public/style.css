@@ -230,6 +230,7 @@ details.zone[open] > .zone__head + * { margin-top: 10px; }
 .coords { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sv { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 99px; background: #e6eefb; color: #0f3d73; font-weight: 700; font-size: .8rem; text-decoration: none; min-height: 32px; }
 .sv .ico { width: 16px; height: 16px; }
+.coords span { flex-basis: 100%; }
 
 .strip__alt .ico { width: 40px; height: 40px; display: block; margin: 0 0 3px auto; }
 .strip__alt .ico + small { max-width: 5.5em; }
