@@ -295,7 +295,7 @@ function renderResult(lng, lat) {
     ? `<div class="nearby"><h4>Zonas a menos de 500 m</h4><ul>${near.map(({ z, d }) => `<li><span class="dot" style="background:${TYPES[zoneClass(z)].color}"></span>${esc(z.name)} — ${TYPES[zoneClass(z)].label.toLowerCase()}, a ${fmtDist(d)}</li>`).join('')}</ul><p class="hint">O GPS e o mapa têm margem de erro: perto do limite de uma zona, trata-a como se já estivesses dentro.</p></div>`
     : '';
   $('#result').innerHTML = `${bannerHtml(v)}
-    <p class="coords"><span>${lat.toFixed(5)}, ${lng.toFixed(5)}</span> <a class="sv" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.route}Como chegar</a> <a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.street}Street View</a></p>
+    <p class="coords"><span>${lat.toFixed(5)}, ${lng.toFixed(5)}</span> <a class="sv" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.route}Google Maps</a> <a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">${ICONS.street}Street View</a></p>
     ${cardsHtml(inside, v)}${nearHtml}
 `;
 }
