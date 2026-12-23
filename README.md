@@ -37,6 +37,7 @@ Notas:
 - Sem rede, a app abre com a última cópia dos dados (o mapa de ruas precisa de rede).
 - Os mosaicos do OpenStreetMap são gratuitos para uso pessoal e leve; para muito tráfego é preciso outro fornecedor (a política do OSM não permite uso intensivo).
 - A pesquisa de moradas (Nominatim) envia o texto escrito ao OpenStreetMap; o GPS só é lido no teu aparelho.
+- Dados da ANAC: a ANAC recusa (HTTP 403) os servidores do GitHub desde 16/12/2026, por isso uma tarefa agendada do Windows ("DroneMap - dados ANAC", de 3 em 3 horas) corre `node scripts/sync-anac.mjs`, que envia as zonas para `data-anac/`; o workflow usa essa cópia quando a ANAC recusa. Registo: `sync-anac.log`.
 - Locais para voar: `node scripts/update-places.mjs --force` (a publicação renova a lista de 7 em 7 dias).
 - Ícones: `python scripts/make_icons.py`. Dados locais para testar o modo estático: `node scripts/update-data.mjs`.
 
