@@ -4,3 +4,4 @@ publish/
 public/zones.json
 public/meta.json
 node_modules/
+sync-anac.log
