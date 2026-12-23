@@ -1,26 +1,54 @@
 // Descarrega as zonas oficiais da ANAC para public/zones.json e escreve public/meta.json.
 // Usado pelo workflow de publicação (e corre localmente com: node scripts/update-data.mjs).
-// Falha de propósito (exit 1) se os dados parecerem inválidos, para nunca publicar um mapa vazio.
+// Nunca publica um mapa vazio: se os dados novos parecerem inválidos, ou a ANAC estiver inacessível,
+// mantém a última cópia boa já publicada (a app avisa quando os dados têm 3 ou mais dias).
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SOURCE = 'https://dnt.anac.pt/index.php?action=download-json';
+const SITE = process.env.SITE_URL || 'https://trouperxi.github.io/dronemap-pt';
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const HEADERS = {
+  'user-agent': 'Mozilla/5.0 (compatible; DroneMap-PT personal viewer)',
+  accept: 'application/json, */*',
+};
 
-const res = await fetch(SOURCE, {
-  headers: { 'user-agent': 'DroneMap-PT (app pessoal de consulta)' },
-  signal: AbortSignal.timeout(60000),
-});
-if (!res.ok) throw new Error(`ANAC respondeu HTTP ${res.status}`);
-const text = await res.text();
-const json = JSON.parse(text);
-const n = Array.isArray(json.features) ? json.features.length : 0;
-if (n < 100) throw new Error(`Dados suspeitos: só ${n} zonas (esperadas ~360)`);
+const describe = (err) => [err.message, err.cause && (err.cause.code || err.cause.message)].filter(Boolean).join(' / ');
+
+async function fromAnac() {
+  let last;
+  for (let i = 1; i <= 3; i++) {
+    try {
+      const res = await fetch(SOURCE, { headers: HEADERS, signal: AbortSignal.timeout(120000) });
+      if (!res.ok) throw new Error(`ANAC respondeu HTTP ${res.status}`);
+      const text = await res.text();
+      const json = JSON.parse(text);
+      const n = Array.isArray(json.features) ? json.features.length : 0;
+      if (n < 100) throw new Error(`Dados suspeitos: só ${n} zonas (esperadas ~360)`);
+      return { text, meta: { fetchedAt: new Date().toISOString(), count: n, issued: json.metadata?.issued ?? null } };
+    } catch (err) {
+      last = err;
+      console.warn(`ANAC, tentativa ${i}: ${describe(err)}`);
+      if (i < 3) await new Promise((ok) => setTimeout(ok, 15000));
+    }
+  }
+  throw last;
+}
 
 await mkdir(out, { recursive: true });
-await writeFile(path.join(out, 'zones.json'), text);
-await writeFile(path.join(out, 'meta.json'), JSON.stringify({
-  fetchedAt: new Date().toISOString(), count: n, issued: json.metadata?.issued ?? null,
-}));
-console.log(`OK: ${n} zonas guardadas em public/`);
+try {
+  const { text, meta } = await fromAnac();
+  await writeFile(path.join(out, 'zones.json'), text);
+  await writeFile(path.join(out, 'meta.json'), JSON.stringify(meta));
+  console.log(`OK: ${meta.count} zonas guardadas em public/`);
+} catch (err) {
+  // Mantém a última cópia boa publicada (com a data antiga, para a app avisar que está desatualizada).
+  console.warn(`::warning::Não consegui atualizar os dados da ANAC: ${describe(err)}`);
+  const [z, m] = await Promise.all([fetch(`${SITE}/zones.json`), fetch(`${SITE}/meta.json`)]).catch(() => []);
+  if (!z || !z.ok || !m || !m.ok) throw err; // sem cópia anterior: falha (não se publica um site sem dados)
+  await writeFile(path.join(out, 'zones.json'), await z.text());
+  await writeFile(path.join(out, 'meta.json'), await m.text());
+  await writeFile(path.join(out, 'anac-erro.json'), JSON.stringify({ quando: new Date().toISOString(), erro: describe(err) }));
+  console.log('Mantida a última cópia publicada dos dados da ANAC.');
+}
