@@ -2,7 +2,7 @@
 // Usado pelo workflow de publicação (e corre localmente com: node scripts/update-data.mjs).
 // Nunca publica um mapa vazio: se os dados novos parecerem inválidos, ou a ANAC estiver inacessível,
 // mantém a última cópia boa já publicada (a app avisa quando os dados têm 3 ou mais dias).
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,10 +45,17 @@ try {
 } catch (err) {
   // Mantém a última cópia boa publicada (com a data antiga, para a app avisar que está desatualizada).
   console.warn(`::warning::Não consegui atualizar os dados da ANAC: ${describe(err)}`);
-  const [z, m] = await Promise.all([fetch(`${SITE}/zones.json`), fetch(`${SITE}/meta.json`)]).catch(() => []);
-  if (!z || !z.ok || !m || !m.ok) throw err; // sem cópia anterior: falha (não se publica um site sem dados)
-  await writeFile(path.join(out, 'zones.json'), await z.text());
-  await writeFile(path.join(out, 'meta.json'), await m.text());
+  // 1.º: a cópia que o PC envia para data-anac/ (scripts/sync-anac.mjs); 2.º: a que está publicada no site.
+  const mirror = path.join(out, '..', 'data-anac');
+  let zonesText, metaText;
+  try { [zonesText, metaText] = await Promise.all([readFile(path.join(mirror, 'zones.json'), 'utf8'), readFile(path.join(mirror, 'meta.json'), 'utf8')]); } catch { /* sem cópia do PC */ }
+  if (!zonesText) {
+    const [z, m] = await Promise.all([fetch(`${SITE}/zones.json`), fetch(`${SITE}/meta.json`)]).catch(() => []);
+    if (!z || !z.ok || !m || !m.ok) throw err; // sem cópia anterior: falha (não se publica um site sem dados)
+    [zonesText, metaText] = [await z.text(), await m.text()];
+  }
+  await writeFile(path.join(out, 'zones.json'), zonesText);
+  await writeFile(path.join(out, 'meta.json'), metaText);
   await writeFile(path.join(out, 'anac-erro.json'), JSON.stringify({ quando: new Date().toISOString(), erro: describe(err) }));
   console.log('Mantida a última cópia publicada dos dados da ANAC.');
 }
