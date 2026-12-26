@@ -2,125 +2,10 @@
     "type": "FeatureCollection",
     "name": "Portuguese geozones as per n.\u00ba 4 of article 8 and article 22 of Decree-law 87/2021 20 of october to execute article 15 of Commission Implementing Regulation (UE) 2019/947",
     "metadata": {
-        "validFrom": "2026-12-25T19:36:20Z",
-        "issued": "2026-12-25T19:36:20Z"
+        "validFrom": "2026-12-26T10:30:52Z",
+        "issued": "2026-12-26T10:30:52Z"
     },
     "features": [
-        {
-            "type": "Feature",
-            "id": 678,
-            "properties": {
-                "identifier": "A700226",
-                "country": "PRT",
-                "name": [
-                    {
-                        "text": "LPPC A7002/26",
-                        "lang": "PT"
-                    },
-                    {
-                        "text": "LPPC A7002/26",
-                        "lang": "EN"
-                    }
-                ],
-                "type": "PROHIBITED",
-                "variant": "COMMON",
-                "reason": [
-                    "SENSITIVE"
-                ],
-                "otherReasonInfo": [
-                    {
-                        "text": "NOTAM",
-                        "lang": "PT"
-                    },
-                    {
-                        "text": "NOTAM",
-                        "lang": "EN"
-                    }
-                ],
-                "regulationExemption": "NO",
-                "message": [
-                    {
-                        "text": "RESERVA (NO FLY ZONE) Os voos UAS sao proibidos. Contatar a AAN para mais informacao.",
-                        "lang": "PT"
-                    },
-                    {
-                        "text": "RESERVATION (NO FLY ZONE) UAS flights are prohibited. Contact the AAN for more information.",
-                        "lang": "EN"
-                    }
-                ],
-                "zoneAuthority": [
-                    {
-                        "name": [
-                            {
-                                "text": "Autoridade Aeron\u00e1utica Nacional",
-                                "lang": "PT"
-                            },
-                            {
-                                "text": "National Aeronautical Authority",
-                                "lang": "EN"
-                            }
-                        ],
-                        "contactName": [
-                            {
-                                "text": "Autoridade Aeron\u00e1utica Nacional",
-                                "lang": "PT"
-                            },
-                            {
-                                "text": "National Aeronautical Authority",
-                                "lang": "EN"
-                            }
-                        ],
-                        "siteURL": "https://www.aan.pt/",
-                        "email": "imagens.aereas@aan.pt",
-                        "purpose": "INFORMATION"
-                    }
-                ],
-                "limitedApplicability": [
-                    {
-                        "startDateTime": "2026-12-31T12:00:00Z",
-                        "endDateTime": "2027-01-01T09:00:00Z"
-                    }
-                ],
-                "extendedProperties": {
-                    "color": "FF0000",
-                    "notam_inf": "A7002/26 NOTAMN\r\nQ) LPPC/QRALW/IV/NBO/W /000/021/4039N00839W003\r\nA) LPPC B) 2612311200 C) 2701010900\r\nE) AIRSPACE RESERVATION (NO FLY ZONE) WILL TAKE PLACE IN AREA \r\nBOUNDED BY:\r\n403847N 0084133W - 404013N 0083852W - 403833N 0083718W -\r\n403706N 0083949W - 403847N 0084133W (AVEIRO).\r\nNO FLIGHTS ALLOWED, EXC STATE AIRCRAFT AND MEDEVAC.\r\nF) GND G) 2000FT AGL"
-                }
-            },
-            "geometry": {
-                "layer": {
-                    "lower": 0,
-                    "lowerReference": "AMSL",
-                    "upper": 640.08,
-                    "upperReference": "AMSL",
-                    "uom": "m"
-                },
-                "type": "Polygon",
-                "coordinates": [
-                    [
-                        [
-                            -8.6925,
-                            40.6463889
-                        ],
-                        [
-                            -8.6477778,
-                            40.6702778
-                        ],
-                        [
-                            -8.6216667,
-                            40.6425
-                        ],
-                        [
-                            -8.6636111,
-                            40.6183333
-                        ],
-                        [
-                            -8.6925,
-                            40.6463889
-                        ]
-                    ]
-                ]
-            }
-        },
         {
             "type": "Feature",
             "id": 657,
@@ -340,6 +225,121 @@
                         [
                             -8.56,
                             40.93
+                        ]
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "id": 678,
+            "properties": {
+                "identifier": "A700226",
+                "country": "PRT",
+                "name": [
+                    {
+                        "text": "LPPC A7002/26",
+                        "lang": "PT"
+                    },
+                    {
+                        "text": "LPPC A7002/26",
+                        "lang": "EN"
+                    }
+                ],
+                "type": "PROHIBITED",
+                "variant": "COMMON",
+                "reason": [
+                    "SENSITIVE"
+                ],
+                "otherReasonInfo": [
+                    {
+                        "text": "NOTAM",
+                        "lang": "PT"
+                    },
+                    {
+                        "text": "NOTAM",
+                        "lang": "EN"
+                    }
+                ],
+                "regulationExemption": "NO",
+                "message": [
+                    {
+                        "text": "RESERVA (NO FLY ZONE) Os voos UAS sao proibidos. Contatar a AAN para mais informacao.",
+                        "lang": "PT"
+                    },
+                    {
+                        "text": "RESERVATION (NO FLY ZONE) UAS flights are prohibited. Contact the AAN for more information.",
+                        "lang": "EN"
+                    }
+                ],
+                "zoneAuthority": [
+                    {
+                        "name": [
+                            {
+                                "text": "Autoridade Aeron\u00e1utica Nacional",
+                                "lang": "PT"
+                            },
+                            {
+                                "text": "National Aeronautical Authority",
+                                "lang": "EN"
+                            }
+                        ],
+                        "contactName": [
+                            {
+                                "text": "Autoridade Aeron\u00e1utica Nacional",
+                                "lang": "PT"
+                            },
+                            {
+                                "text": "National Aeronautical Authority",
+                                "lang": "EN"
+                            }
+                        ],
+                        "siteURL": "https://www.aan.pt/",
+                        "email": "imagens.aereas@aan.pt",
+                        "purpose": "INFORMATION"
+                    }
+                ],
+                "limitedApplicability": [
+                    {
+                        "startDateTime": "2026-12-31T12:00:00Z",
+                        "endDateTime": "2027-01-01T09:00:00Z"
+                    }
+                ],
+                "extendedProperties": {
+                    "color": "FF0000",
+                    "notam_inf": "A7002/26 NOTAMN\r\nQ) LPPC/QRALW/IV/NBO/W /000/021/4039N00839W003\r\nA) LPPC B) 2612311200 C) 2701010900\r\nE) AIRSPACE RESERVATION (NO FLY ZONE) WILL TAKE PLACE IN AREA \r\nBOUNDED BY:\r\n403847N 0084133W - 404013N 0083852W - 403833N 0083718W -\r\n403706N 0083949W - 403847N 0084133W (AVEIRO).\r\nNO FLIGHTS ALLOWED, EXC STATE AIRCRAFT AND MEDEVAC.\r\nF) GND G) 2000FT AGL"
+                }
+            },
+            "geometry": {
+                "layer": {
+                    "lower": 0,
+                    "lowerReference": "AMSL",
+                    "upper": 640.08,
+                    "upperReference": "AMSL",
+                    "uom": "m"
+                },
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -8.6925,
+                            40.6463889
+                        ],
+                        [
+                            -8.6477778,
+                            40.6702778
+                        ],
+                        [
+                            -8.6216667,
+                            40.6425
+                        ],
+                        [
+                            -8.6636111,
+                            40.6183333
+                        ],
+                        [
+                            -8.6925,
+                            40.6463889
                         ]
                     ]
                 ]
