@@ -1,0 +1,16 @@
+{
+  "name": "DroneMap PT — Onde posso voar?",
+  "short_name": "DroneMap",
+  "description": "Zonas geográficas UAS de Portugal (dados da ANAC): o que se aplica ao ponto onde queres voar.",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f4c81",
+  "theme_color": "#0f4c81",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
